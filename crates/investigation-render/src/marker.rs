@@ -1,29 +1,16 @@
 //! Per-note generation markers. Pure.
 //!
-//! A multi-file render is not atomic to a reader: while it runs, or after it
-//! stops early, the vault mixes files from two generations. Every Markdown
-//! note therefore says which snapshot it reflects, in flat frontmatter
-//! properties a reader can check without any other file:
+//! Every Markdown note says which snapshot it reflects, in flat frontmatter
+//! properties:
 //!
 //! | Note                         | Properties                               |
 //! |------------------------------|------------------------------------------|
 //! | under `Cases/<case-id>/`     | `inv_render_sequence`, `inv_snapshot`    |
 //! | elsewhere (`Start Here.md`)  | `inv_generation`                         |
 //!
-//! These are the only places a note names its generation. A case note
-//! carries its own case's verified head, never the workspace generation ID:
-//! its content is computed from that case's state alone (backlinks,
-//! freshness and gaps span the case), so the case head is exactly its basis,
-//! and a commit to one case leaves every other case's notes byte-identical.
-//!
-//! The plan stamps every case note with its case head. A working-vault render
-//! then lets a note whose bytes are otherwise unchanged keep the earlier head
-//! it already names ([`crate::incremental`]), so the marker reads "the case
-//! head these exact bytes were rendered at". Whether a file belongs to the
-//! last complete generation is answered by `local/render-manifest.json`,
-//! which records for every owned path its hash, its basis and the generation
-//! that last confirmed it; a case note whose head is newer than that
-//! generation's belongs to another, possibly unfinished, render.
+//! A case note carries its own case's verified head, never the generation
+//! ID: its content is computed from that case's state alone. The web export
+//! drops the frontmatter when it renders a note ([`crate::export::web`]).
 //!
 //! [`stamp_plan`] adds the markers after the templates have run, so it
 //! composes with any template output: it inserts the properties into an
@@ -31,7 +18,7 @@
 //! that already emits a marker property must emit the same value; a
 //! different value is a planner bug and fails the plan.
 
-use investigation_core::wire::{Digest, Snapshot};
+use investigation_core::wire::Snapshot;
 
 use crate::{Generation, PlanPath, RenderError, RenderPlan, VerifiedSnapshot, layout};
 
@@ -86,53 +73,6 @@ impl NoteMarker {
             Self::Generation(id) => vec![(GENERATION_KEY, format!("\"{id}\""))],
         }
     }
-
-    /// Read the marker from a note's frontmatter, or `None` when the note
-    /// carries none. Only the properties this module writes are parsed.
-    pub fn read(content: &[u8]) -> Option<Self> {
-        let text = std::str::from_utf8(content).ok()?;
-        let (block, _) = frontmatter(text)?;
-        let value = |key: &str| {
-            block.iter().find_map(|line| {
-                line.strip_prefix(key)
-                    .and_then(|rest| rest.strip_prefix(": "))
-            })
-        };
-        let unquote = |text: &str| {
-            text.strip_prefix('"')
-                .and_then(|text| text.strip_suffix('"'))
-                .map(str::to_owned)
-        };
-        if let Some(id) = value(GENERATION_KEY).and_then(unquote) {
-            return Some(Self::Generation(id));
-        }
-        let sequence = value(SEQUENCE_KEY)?.parse().ok()?;
-        let head_hash: Digest = value(SNAPSHOT_KEY).and_then(unquote)?.parse().ok()?;
-        Some(Self::Case(Snapshot {
-            sequence,
-            head_hash,
-        }))
-    }
-}
-
-/// The value of the frontmatter property `key` in `content`, unquoted when
-/// it is a double-quoted string, or `None` when the note has no frontmatter
-/// or no such property. Only flat `key: value` lines are read.
-pub fn property(content: &[u8], key: &str) -> Option<String> {
-    let text = std::str::from_utf8(content).ok()?;
-    let (block, _) = frontmatter(text)?;
-    let value = block.iter().find_map(|line| {
-        line.strip_prefix(key)
-            .and_then(|rest| rest.strip_prefix(':'))
-            .map(str::trim)
-    })?;
-    Some(
-        value
-            .strip_prefix('"')
-            .and_then(|value| value.strip_suffix('"'))
-            .unwrap_or(value)
-            .to_owned(),
-    )
 }
 
 /// Lines of the leading frontmatter block (between the fences) and the byte
@@ -234,6 +174,32 @@ pub(crate) fn stamp_note(
 mod tests {
     use super::*;
 
+    /// The marker a stamped note carries, as [`stamp`] wrote it.
+    fn read(content: &[u8]) -> Option<NoteMarker> {
+        let text = std::str::from_utf8(content).ok()?;
+        let (block, _) = frontmatter(text)?;
+        let value = |key: &str| {
+            block.iter().find_map(|line| {
+                line.strip_prefix(key)
+                    .and_then(|rest| rest.strip_prefix(": "))
+            })
+        };
+        let unquote = |text: &str| {
+            text.strip_prefix('"')
+                .and_then(|text| text.strip_suffix('"'))
+                .map(str::to_owned)
+        };
+        if let Some(id) = value(GENERATION_KEY).and_then(unquote) {
+            return Some(NoteMarker::Generation(id));
+        }
+        let sequence = value(SEQUENCE_KEY)?.parse().ok()?;
+        let head_hash = value(SNAPSHOT_KEY).and_then(unquote)?.parse().ok()?;
+        Some(NoteMarker::Case(Snapshot {
+            sequence,
+            head_hash,
+        }))
+    }
+
     fn head() -> NoteMarker {
         NoteMarker::Case(Snapshot {
             sequence: 42,
@@ -246,8 +212,8 @@ mod tests {
         let stamped = stamp("# Title\n\nBody\n", &head()).unwrap();
         assert!(stamped.starts_with("---\ninv_render_sequence: 42\ninv_snapshot: \"sha256:"));
         assert!(stamped.ends_with("---\n# Title\n\nBody\n"));
-        assert_eq!(NoteMarker::read(stamped.as_bytes()), Some(head()));
-        assert_eq!(NoteMarker::read(b"# Title\n"), None);
+        assert_eq!(read(stamped.as_bytes()), Some(head()));
+        assert_eq!(read(b"# Title\n"), None);
     }
 
     #[test]
@@ -259,7 +225,7 @@ mod tests {
         );
         assert!(stamped.ends_with("\"\n---\n# Title\n"));
         assert_eq!(stamp(&stamped, &head()).unwrap(), stamped, "idempotent");
-        assert_eq!(NoteMarker::read(stamped.as_bytes()), Some(head()));
+        assert_eq!(read(stamped.as_bytes()), Some(head()));
     }
 
     #[test]
@@ -282,6 +248,6 @@ mod tests {
             stamped,
             "---\ninv_generation: \"gen_abc\"\n---\n# Start Here\n"
         );
-        assert_eq!(NoteMarker::read(stamped.as_bytes()), Some(marker));
+        assert_eq!(read(stamped.as_bytes()), Some(marker));
     }
 }

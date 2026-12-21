@@ -22,7 +22,7 @@ use investigation_core::{
 use investigation_render::{Audience, RenderPlan, VerifiedSnapshot, ViewPolicy, layout, render};
 use investigation_store::{Store, Workspace};
 use serde_json::{Value, json};
-use support::vault;
+use support::notes;
 
 const ACTOR: &str = "agent:record-render-test";
 /// Restricted bytes: no note may ever contain them.
@@ -123,7 +123,7 @@ fn current(
 fn fixture() -> Fixture {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("workspace");
-    Workspace::init(&root, true).unwrap();
+    Workspace::init(&root).unwrap();
     let config = root.join("investigation.toml");
     let contents = fs::read_to_string(&config).unwrap();
     fs::write(
@@ -338,7 +338,7 @@ fn every_kind_renders_with_typed_sections_and_links_both_ways() {
     let mut fixture = fixture();
     let case = fixture.case;
     let (snapshot, plan) = plan(&mut fixture, Audience::Internal);
-    let report = vault::check(&plan, &snapshot);
+    let report = notes::check(&plan, &snapshot);
     assert!(report.problems.is_empty(), "{:#?}", report.problems);
     for kind in [
         Kind::Question,
@@ -356,7 +356,7 @@ fn every_kind_renders_with_typed_sections_and_links_both_ways() {
     // The supported hypothesis: assessments by relation, its rival named
     // both ways, the critical objection and the blindspot review on it.
     let factor = note(&plan, case, fixture.factor);
-    let standing = vault::section(&factor, "Standing").unwrap();
+    let standing = notes::section(&factor, "Standing").unwrap();
     has(standing, "### Rival explanations\n\n- [[");
     has(standing, &target(case, fixture.rival));
     has(
@@ -368,17 +368,17 @@ fn every_kind_renders_with_typed_sections_and_links_both_ways() {
         &format!("[[{}|", target(case, fixture.observation)),
     );
     has(standing, "Exhaustion follows the hold \\=\\=hl\\=\\=.");
-    let reviews = vault::section(&factor, "Reviews and objections").unwrap();
+    let reviews = notes::section(&factor, "Reviews and objections").unwrap();
     has(
         reviews,
         "`blindspot` review of revision 1, verdict `gaps_identified`",
     );
     let rival = note(&plan, case, fixture.rival);
     assert_eq!(
-        vault::property(&rival, "inv_effective").as_deref(),
+        notes::property(&rival, "inv_effective").as_deref(),
         Some("disputed")
     );
-    let reviews = vault::section(&rival, "Reviews and objections").unwrap();
+    let reviews = notes::section(&rival, "Reviews and objections").unwrap();
     has(
         reviews,
         &format!(
@@ -386,7 +386,7 @@ fn every_kind_renders_with_typed_sections_and_links_both_ways() {
             target(case, fixture.critical)
         ),
     );
-    let standing = vault::section(&rival, "Standing").unwrap();
+    let standing = notes::section(&rival, "Standing").unwrap();
     has(standing, &target(case, fixture.factor));
     has(
         standing,
@@ -400,7 +400,7 @@ fn every_kind_renders_with_typed_sections_and_links_both_ways() {
 
     // The assessment: relation, rival expectations, confidence.
     let assessment = note(&plan, case, fixture.assessment);
-    let body = vault::section(&assessment, "Assessment").unwrap();
+    let body = notes::section(&assessment, "Assessment").unwrap();
     has(
         body,
         "- Relation: `supports`: the evidence is more expected if the subject holds",
@@ -410,21 +410,21 @@ fn every_kind_renders_with_typed_sections_and_links_both_ways() {
         body,
         "- Confidence: `moderate`. One capture.\n  - Limitation: No control run.",
     );
-    assert!(vault::property(&assessment, "inv_disposition").is_some());
+    assert!(notes::property(&assessment, "inv_disposition").is_some());
 
     // The conclusion: disputed through the critical objection on its basis,
     // which is named first; its validation review is disputed by the
     // material objection raised after it.
     let conclusion = note(&plan, case, fixture.conclusion);
     assert_eq!(
-        vault::property(&conclusion, "inv_disposition").as_deref(),
+        notes::property(&conclusion, "inv_disposition").as_deref(),
         Some("disputed")
     );
     assert_eq!(
-        vault::property(&conclusion, "inv_review_freshness").as_deref(),
+        notes::property(&conclusion, "inv_review_freshness").as_deref(),
         Some("disputed")
     );
-    let disposition = vault::section(&conclusion, "Disposition").unwrap();
+    let disposition = notes::section(&conclusion, "Disposition").unwrap();
     has(disposition, "- Effective disposition: `disputed`");
     has(
         disposition,
@@ -438,7 +438,7 @@ fn every_kind_renders_with_typed_sections_and_links_both_ways() {
         disposition,
         "  - 1 more open objection on this record or its basis",
     );
-    let reviews = vault::section(&conclusion, "Reviews and objections").unwrap();
+    let reviews = notes::section(&conclusion, "Reviews and objections").unwrap();
     has(
         reviews,
         "`validation` review of revision 2, verdict `supports`, freshness `disputed`",
@@ -454,11 +454,11 @@ fn every_kind_renders_with_typed_sections_and_links_both_ways() {
 
     let validation = note(&plan, case, fixture.validation);
     assert_eq!(
-        vault::property(&validation, "inv_freshness").as_deref(),
+        notes::property(&validation, "inv_freshness").as_deref(),
         Some("disputed")
     );
     assert_eq!(
-        vault::property(&validation, "inv_review_kind").as_deref(),
+        notes::property(&validation, "inv_review_kind").as_deref(),
         Some("validation")
     );
     has(&validation, "> [!warning] Disputed review\n");
@@ -466,18 +466,18 @@ fn every_kind_renders_with_typed_sections_and_links_both_ways() {
     // The blindspot review: same note kind, its own basis and gaps.
     let blindspot = note(&plan, case, fixture.blindspot);
     assert_eq!(
-        vault::property(&blindspot, "inv_kind").as_deref(),
+        notes::property(&blindspot, "inv_kind").as_deref(),
         Some("review")
     );
     assert_eq!(
-        vault::property(&blindspot, "inv_review_kind").as_deref(),
+        notes::property(&blindspot, "inv_review_kind").as_deref(),
         Some("blindspot")
     );
     assert_eq!(
-        vault::property(&blindspot, "inv_basis_sequence"),
+        notes::property(&blindspot, "inv_basis_sequence"),
         Some(fixture.audited.to_string())
     );
-    let body = vault::section(&blindspot, "Review").unwrap();
+    let body = notes::section(&blindspot, "Review").unwrap();
     has(
         body,
         &format!(
@@ -505,7 +505,7 @@ fn every_kind_renders_with_typed_sections_and_links_both_ways() {
     // The objection and the annotation.
     let critical = note(&plan, case, fixture.critical);
     assert_eq!(
-        vault::property(&critical, "inv_severity").as_deref(),
+        notes::property(&critical, "inv_severity").as_deref(),
         Some("critical")
     );
     has(
@@ -532,7 +532,7 @@ fn every_kind_renders_with_typed_sections_and_links_both_ways() {
     }
     let restricted = note(&plan, case, fixture.restricted);
     assert_eq!(
-        vault::property(&restricted, "inv_withheld").as_deref(),
+        notes::property(&restricted, "inv_withheld").as_deref(),
         Some("true")
     );
 }
@@ -542,9 +542,9 @@ fn no_note_for_a_restricted_artifact_contains_its_bytes() {
     let mut fixture = fixture();
     let case = fixture.case;
     let (snapshot, plan) = plan(&mut fixture, Audience::Restricted);
-    assert!(vault::check(&plan, &snapshot).problems.is_empty());
+    assert!(notes::check(&plan, &snapshot).problems.is_empty());
     let restricted = note(&plan, case, fixture.restricted);
-    assert!(vault::property(&restricted, "inv_withheld").is_none());
+    assert!(notes::property(&restricted, "inv_withheld").is_none());
     has(&restricted, "| Role | `original`");
     has(
         &restricted,

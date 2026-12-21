@@ -1,5 +1,5 @@
 //! Order-preserving parallel map for independent, read-only work: replaying
-//! the cases of a verified load, and planning the cases of a vault render.
+//! the cases of a verified load.
 
 use std::{
     num::NonZero,

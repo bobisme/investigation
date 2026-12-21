@@ -8,7 +8,7 @@
 //!   workspace/state/cases/<case>/genesis.json          every case journal,
 //!   workspace/state/cases/<case>/events/<seq>.json     to its verified head
 //!   workspace/state/blobs/sha256/<xx>/<hex>            every required blob
-//!   human/sha256/<hex>                                 selected human notes
+//!   human/sha256/<hex>                                 notes of a left-over vault/'s human folders
 //!   schemas/v1/...                                     the published v1 contracts
 //!   archive.json                                       index: heads, versions, counts, digests
 //!   export-manifest.json                               every member's digest, written last
@@ -83,10 +83,11 @@ impl ExportRenderer for ArchiveRenderer {
     }
 }
 
-/// A human note read from one of the vault's human folders.
+/// A note read from a human folder (`Notes/`, `Boards/`, `Inbox/`) of the
+/// `vault/` folder the removed vault projection left (ADR 0043).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HumanNote {
-    /// Relative to the vault, `/`-separated, for example `Notes/plan.md`.
+    /// Relative to `vault/`, `/`-separated, for example `Notes/plan.md`.
     pub path: String,
     pub bytes: Vec<u8>,
 }
@@ -105,6 +106,9 @@ pub struct ArchiveSource {
     pub canonical: CanonicalState,
     /// The bytes of every required blob, checked against its digest.
     pub retained: Retained,
+    /// Whether the workspace has a `vault/` folder the removed vault
+    /// projection left; its human folders' notes follow.
+    pub legacy_vault: bool,
     /// Notes from the human folders, by path.
     pub human_notes: Vec<HumanNote>,
     pub skipped_notes: Vec<SkippedNote>,
@@ -128,7 +132,11 @@ pub struct ArchiveIndex {
     /// Artifacts recorded without retained bytes. Their records are in the
     /// journal; the archive cannot hold bytes the workspace never held.
     pub not_retained: Vec<IndexNotRetained>,
-    /// Whether the owner configuration enables the vault.
+    /// Whether the source had a vault: before ADR 0043 removed the
+    /// projection, whether the owner configuration enabled it; since, whether
+    /// the workspace still had the `vault/` folder it left. When `true`, the
+    /// notes of its human folders are listed below and a restore puts them
+    /// back under `vault/`.
     pub vault_enabled: bool,
     pub human_notes: Vec<IndexNote>,
     pub human_notes_skipped: Vec<SkippedNote>,
@@ -242,7 +250,7 @@ pub fn excluded() -> Vec<Excluded> {
         ("state/tmp/", "Publication temporaries of interrupted writes; never canonical."),
         ("state/staging/", "Capture staging: an archive is refused while any holds evidence the journal does not reference; settled staging is already copied as canonical blobs."),
         ("state/locks/ and state/cases/*/commit.lock", "Empty lock files; a restore creates new ones."),
-        ("vault/ (generated notes)", "Derived from the journal; vault render writes them again. Only the human folders are copied, as human notes."),
+        ("vault/ (generated notes)", "Left by the removed Markdown vault projection (ADR 0043), when present: its generated notes are derived and not copied. Only its human folders (Notes/, Boards/, Inbox/) are copied, as human notes."),
         ("exports/", "Earlier exports, which are copies of what this archive holds or views of it."),
         ("README.txt", "The pointer file; a restore writes it again."),
     ]
@@ -259,7 +267,7 @@ fn statements() -> ArchiveStatements {
         recovery: "Every case journal is copied to the verified head named here, with every blob it requires, the workspace identity and the owner configuration. Restoring them gives the same records, receipts and command IDs.".to_owned(),
         disclosure: "Made for the restricted audience: this archive holds every record and retained byte, restricted ones included. Share it only with people allowed to see all of it.".to_owned(),
         encryption: "Not encrypted. Files are owner-only (0600). Encrypt the folder with a reviewed external tool before it leaves this machine.".to_owned(),
-        human_notes: "Human notes change outside the journal. They are copied as separate inputs, read when the archive was made, and are not covered by the case heads.".to_owned(),
+        human_notes: "Human notes are the files in the human folders of a vault/ folder the removed vault projection left. They change outside the journal, are copied as separate inputs read when the archive was made, and are not covered by the case heads.".to_owned(),
         restore: "Verify with investigation archive verify DIR before restoring: it checks every member, the chains and the blobs, and restores a private copy to run check.".to_owned(),
     }
 }
@@ -417,7 +425,7 @@ pub fn plan_archive(
         cases,
         blobs,
         not_retained: canonical.not_retained.iter().map(not_retained).collect(),
-        vault_enabled: canonical.vault_enabled,
+        vault_enabled: source.legacy_vault,
         human_notes,
         human_notes_skipped: skipped,
         excluded: excluded(),

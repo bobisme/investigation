@@ -71,7 +71,8 @@ pub struct DemoMarker {
     /// Tutorial scenario name, such as `choice`.
     pub scenario: String,
     /// The fixture the journal was replayed from, such as
-    /// `fixtures/vault-goldens/scenario-c`.
+    /// `fixtures/scenarios/scenario-c` (`fixtures/vault-goldens/scenario-c`
+    /// in demo workspaces made before ADR 0043; the marker is immutable).
     pub fixture: String,
     /// Seed of the replay's deterministic ID sequence.
     pub seed: u64,
@@ -87,8 +88,16 @@ pub struct WorkspaceConfig {
     pub import_roots: Vec<PathBuf>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actor: Option<Actor>,
-    #[serde(default)]
-    pub vault_policy: VaultPolicy,
+    /// The `[vault_policy]` table of the removed Markdown vault projection
+    /// (ADR 0043), kept exactly as written so an older workspace still opens
+    /// and a rewrite of the file keeps it. Nothing reads it except
+    /// [`Self::legacy_existing_vault`]; a new workspace never states it.
+    #[serde(
+        default,
+        rename = "vault_policy",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub legacy_vault_policy: Option<toml::Table>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extensions: BTreeMap<String, toml::Value>,
 }
@@ -99,159 +108,32 @@ pub enum WorkspaceConfigVersion {
     V1,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct VaultPolicy {
-    pub enabled: bool,
-    /// Only approved derivatives may be projected; originals stay canonical.
-    pub include_approved_derivatives: bool,
-    /// The renderer may manage generated files but preserves Notes/Boards/Inbox.
-    pub preserve_human_folders: bool,
-    /// The viewer release the vault is read with, as the person states it
-    /// (for example `"1.15.1"`). The renderer resolves it against its
-    /// compatibility profile to choose optional files: native Bases and the
-    /// case map.
-    /// Absent, unparseable or unsupported means plain Markdown only.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub viewer_release: Option<String>,
-    /// Existing-vault mode: an absolute path to a vault the person already
-    /// has, outside this workspace. The casebook is rendered into
-    /// [`Self::managed_prefix`] inside it and nowhere else; the workspace's
-    /// own `vault/` is not used. Set both or neither.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub existing_vault: Option<PathBuf>,
-    /// The one folder of [`Self::existing_vault`] the renderer manages, such
-    /// as `Investigation` or `Projects/Investigation`. Its parent folders
-    /// must already exist; the renderer creates only the folder itself.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub managed_prefix: Option<String>,
-}
-
-impl Default for VaultPolicy {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            include_approved_derivatives: false,
-            preserve_human_folders: true,
-            viewer_release: None,
-            existing_vault: None,
-            managed_prefix: None,
-        }
-    }
-}
-
-/// Folders a managed prefix may nest: `Investigation` up to
-/// `a/b/c/Investigation`.
-pub const MAX_PREFIX_COMPONENTS: usize = 4;
-
-impl VaultPolicy {
-    /// The existing vault and its managed prefix, in existing-vault mode.
-    pub fn existing(&self) -> Option<(&Path, &str)> {
-        match (&self.existing_vault, &self.managed_prefix) {
-            (Some(vault), Some(prefix)) => Some((vault.as_path(), prefix.as_str())),
-            _ => None,
-        }
-    }
-
-    /// Whether the projection lives in the workspace's own `vault/`.
-    pub const fn uses_workspace_vault(&self) -> bool {
-        self.enabled && self.existing_vault.is_none()
-    }
-
-    fn validate(&self) -> Result<(), WorkspaceError> {
-        let invalid = |reason: String| Err(WorkspaceError::InvalidConfig(reason));
-        match (&self.existing_vault, &self.managed_prefix) {
-            (None, None) => return Ok(()),
-            (Some(_), None) | (None, Some(_)) => {
-                return invalid(
-                    "vault_policy.existing_vault and vault_policy.managed_prefix are set together"
-                        .to_owned(),
-                );
-            }
-            (Some(_), Some(_)) if !self.enabled => {
-                return invalid(
-                    "vault_policy.existing_vault needs vault_policy.enabled = true".to_owned(),
-                );
-            }
-            (Some(vault), Some(prefix)) => {
-                if !vault.is_absolute()
-                    || vault.components().any(|component| {
-                        matches!(component, Component::ParentDir | Component::CurDir)
-                    })
-                {
-                    return invalid(format!(
-                        "vault_policy.existing_vault {} must be an absolute path without . or .. \
-                         components",
-                        vault.display()
-                    ));
-                }
-                if let Err(reason) = check_managed_prefix(prefix) {
-                    return invalid(format!("vault_policy.managed_prefix {prefix:?} {reason}"));
-                }
-            }
-        }
-        Ok(())
-    }
-}
-
-/// Refuse an existing vault that contains the workspace `root`, or lies
-/// inside it, so canonical state is never synchronized as notes.
-fn check_vault_apart(vault: &Path, root: &Path) -> Result<(), WorkspaceError> {
-    if vault.starts_with(root) || root.starts_with(vault) {
-        return Err(WorkspaceError::InvalidConfig(format!(
-            "vault_policy.existing_vault {} must be outside the workspace, and the workspace \
-             outside it, so canonical state is never synchronized as notes",
-            vault.display()
-        )));
-    }
-    Ok(())
-}
-
-/// Check a managed prefix: one to [`MAX_PREFIX_COMPONENTS`] `/`-separated
-/// folder names of ASCII letters, digits, spaces, `-`, `_` and `.`, none
-/// hidden, empty, `..` or ending in a space or dot. Links to generated notes
-/// start with it, so it holds nothing a link would break on.
-pub fn check_managed_prefix(prefix: &str) -> Result<(), &'static str> {
-    let components: Vec<&str> = prefix.split('/').collect();
-    if prefix.is_empty() || components.len() > MAX_PREFIX_COMPONENTS {
-        return Err("must name one to four nested folders");
-    }
-    for component in components {
-        if component.is_empty() || component.len() > 64 {
-            return Err("has an empty or overlong folder name");
-        }
-        if component.starts_with('.') || component.starts_with(' ') {
-            return Err("names a hidden folder or starts with a space");
-        }
-        if component.ends_with(' ') || component.ends_with('.') {
-            return Err("has a folder name ending with a space or dot");
-        }
-        if !component
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b' ' | b'-' | b'_' | b'.'))
-        {
-            return Err("may hold only ASCII letters, digits, spaces, -, _ and .");
-        }
-    }
-    Ok(())
-}
-
 impl WorkspaceConfig {
-    fn initial(vault_enabled: bool) -> Self {
+    fn initial() -> Self {
         Self {
             schema_version: WorkspaceConfigVersion::V1,
             import_roots: Vec::new(),
             actor: None,
-            vault_policy: VaultPolicy {
-                enabled: vault_enabled,
-                ..VaultPolicy::default()
-            },
+            legacy_vault_policy: None,
             extensions: BTreeMap::new(),
         }
     }
 
+    /// The vault outside this workspace that the removed projection wrote
+    /// into, when `[vault_policy] existing_vault` names one (ADR 0043), and
+    /// the folder of it that was managed. Only reported, so a person knows
+    /// where generated notes may still be; nothing opens it.
+    pub fn legacy_existing_vault(&self) -> Option<(PathBuf, Option<String>)> {
+        let table = self.legacy_vault_policy.as_ref()?;
+        let vault = table.get("existing_vault")?.as_str()?;
+        let prefix = table
+            .get("managed_prefix")
+            .and_then(toml::Value::as_str)
+            .map(str::to_owned);
+        Some((PathBuf::from(vault), prefix))
+    }
+
     fn validate(&self) -> Result<(), WorkspaceError> {
-        self.vault_policy.validate()?;
         for name in self.extensions.keys() {
             if !name.contains('.') || name.starts_with('.') || name.ends_with('.') {
                 return Err(WorkspaceError::InvalidConfig(format!(
@@ -376,8 +258,8 @@ pub struct Workspace {
 impl Workspace {
     /// Create a workspace. Filesystem refusal happens before creating the root
     /// or any child; the immutable workspace marker is published last.
-    pub fn init(root: &Path, vault: bool) -> Result<Self, WorkspaceError> {
-        Self::init_with_detector(root, vault, &NativeFilesystemDetector)
+    pub fn init(root: &Path) -> Result<Self, WorkspaceError> {
+        Self::init_with_detector(root, &NativeFilesystemDetector)
     }
 
     /// Create a workspace whose config names these read-only import roots.
@@ -385,97 +267,15 @@ impl Workspace {
     /// is checked or touched here.
     pub fn init_with_import_roots(
         root: &Path,
-        vault: bool,
         import_roots: &[PathBuf],
-    ) -> Result<Self, WorkspaceError> {
-        Self::init_with_settings(root, vault, import_roots, None)
-    }
-
-    /// [`Self::init_with_import_roots`], optionally in existing-vault mode:
-    /// `existing` is the vault and managed prefix written to
-    /// `[vault_policy]` ([`VaultPolicy::existing`]), validated like a
-    /// hand-written setting. In that mode the vault is enabled and the
-    /// workspace's own `vault/` is not created. The vault must lie outside
-    /// the workspace and the workspace outside it.
-    pub fn init_with_settings(
-        root: &Path,
-        vault: bool,
-        import_roots: &[PathBuf],
-        existing: Option<(PathBuf, String)>,
     ) -> Result<Self, WorkspaceError> {
         for import_root in import_roots {
             check_import_root(import_root)?;
         }
-        let mut config = WorkspaceConfig::initial(vault || existing.is_some());
+        let mut config = WorkspaceConfig::initial();
         config.import_roots = import_roots.to_vec();
-        if let Some((existing_vault, prefix)) = existing {
-            let target = absolute_lexical(root)?;
-            check_vault_apart(&existing_vault, &target)?;
-            if let Ok(canonical) = fs::canonicalize(&target) {
-                check_vault_apart(&existing_vault, &canonical)?;
-            }
-            config.vault_policy.existing_vault = Some(existing_vault);
-            config.vault_policy.managed_prefix = Some(prefix);
-        }
         config.validate()?;
         Self::init_inner(root, config, None, &NativeFilesystemDetector)
-    }
-
-    /// Render this workspace into `prefix` of the existing vault `vault`:
-    /// write `[vault_policy]` `enabled = true`, `existing_vault` and
-    /// `managed_prefix`, the settings a person would otherwise hand-edit.
-    /// Returns whether the file changed. Like [`Self::add_import_roots`], the
-    /// config is re-read and replaced atomically under the commit lock. The
-    /// caller checks that the render manifest allows the new root; this
-    /// writes only the config, never the vault.
-    pub fn set_existing_vault(
-        &mut self,
-        vault: &Path,
-        prefix: &str,
-    ) -> Result<bool, WorkspaceError> {
-        check_vault_apart(vault, &self.root)?;
-        let _lock = self.config_lock()?;
-        let config_path = self.root.join(CONFIG_FILE);
-        let mut config = self.read_config()?;
-        if config.vault_policy.enabled && config.vault_policy.existing() == Some((vault, prefix)) {
-            self.config = config;
-            return Ok(false);
-        }
-        config.vault_policy.enabled = true;
-        config.vault_policy.existing_vault = Some(vault.to_path_buf());
-        config.vault_policy.managed_prefix = Some(prefix.to_owned());
-        config.validate()?;
-        self.replace_config(&config_path, &config)?;
-        self.config = config;
-        Ok(true)
-    }
-
-    /// State, or with `None` remove, `[vault_policy] viewer_release`, the one
-    /// setting `config set` changes. The caller has checked the release
-    /// against the renderer's compatibility profile; the store keeps it as
-    /// text. Returns the release stated before, and whether the file
-    /// changed. Like [`Self::set_existing_vault`], the config is re-read and
-    /// replaced atomically under the commit lock, so a concurrent update is
-    /// not lost; nothing is written when the release is already the one
-    /// asked for. The rewritten file keeps every setting but not hand-written
-    /// comments.
-    pub fn set_viewer_release(
-        &mut self,
-        release: Option<&str>,
-    ) -> Result<(Option<String>, bool), WorkspaceError> {
-        let _lock = self.config_lock()?;
-        let config_path = self.root.join(CONFIG_FILE);
-        let mut config = self.read_config()?;
-        let before = config.vault_policy.viewer_release.clone();
-        if before.as_deref() == release {
-            self.config = config;
-            return Ok((before, false));
-        }
-        config.vault_policy.viewer_release = release.map(str::to_owned);
-        config.validate()?;
-        self.replace_config(&config_path, &config)?;
-        self.config = config;
-        Ok((before, true))
     }
 
     /// `investigation.toml` as it is on disk now, parsed and validated. The
@@ -535,9 +335,12 @@ impl Workspace {
         config_text: &str,
         demo: DemoMarker,
     ) -> Result<Self, WorkspaceError> {
-        let config: WorkspaceConfig = toml::from_str(config_text)
+        let mut config: WorkspaceConfig = toml::from_str(config_text)
             .map_err(|error| WorkspaceError::InvalidConfig(error.to_string()))?;
         config.validate()?;
+        // A fixture recorded before ADR 0043 may still state the removed
+        // vault projection's settings; a new workspace does not inherit them.
+        config.legacy_vault_policy = None;
         let absolute = absolute_lexical(root)?;
         if let Some(parent) = absolute.parent()
             && !parent.is_dir()
@@ -612,10 +415,9 @@ impl Workspace {
     /// read-only; it runs before the first create operation.
     pub fn init_with_detector(
         root: &Path,
-        vault: bool,
         detector: &impl FilesystemDetector,
     ) -> Result<Self, WorkspaceError> {
-        Self::init_inner(root, WorkspaceConfig::initial(vault), None, detector)
+        Self::init_inner(root, WorkspaceConfig::initial(), None, detector)
     }
 
     fn init_inner(
@@ -624,7 +426,6 @@ impl Workspace {
         demo: Option<DemoMarker>,
         detector: &impl FilesystemDetector,
     ) -> Result<Self, WorkspaceError> {
-        let vault = config.vault_policy.uses_workspace_vault();
         let root = absolute_lexical(root)?;
         preflight_target(&root)?;
         let filesystem =
@@ -652,7 +453,7 @@ impl Workspace {
         let root = fs::canonicalize(&root).map_err(|source| io_at(&root, source))?;
 
         let state_dir = root.join("state");
-        for relative in required_directories(vault) {
+        for &relative in required_directories() {
             create_layout_directory(&root, relative)?;
         }
 
@@ -765,7 +566,7 @@ impl Workspace {
         ensure_regular_file(&marker_path)?;
         let bytes = read_bytes(&marker_path)?;
         let workspace = Self::from_layout_manifest(root, &config, &bytes)?;
-        verify_layout(&workspace.root, &workspace.config.vault_policy, reading)?;
+        verify_layout(&workspace.root, reading)?;
         Ok(workspace)
     }
 
@@ -811,9 +612,6 @@ impl Workspace {
         }
         if let Some(fork) = &marker.fork {
             fork.validate(marker.workspace_id)?;
-        }
-        if let Some(vault) = &config.vault_policy.existing_vault {
-            check_vault_apart(vault, &root)?;
         }
         Ok(Self {
             state_dir: root.join("state"),
@@ -888,8 +686,8 @@ impl Workspace {
     }
 }
 
-pub(crate) fn required_directories(vault: bool) -> Vec<&'static str> {
-    let mut directories = vec![
+pub(crate) fn required_directories() -> &'static [&'static str] {
+    &[
         "state",
         "state/cases",
         "state/events",
@@ -902,17 +700,14 @@ pub(crate) fn required_directories(vault: bool) -> Vec<&'static str> {
         "cache",
         "local",
         "exports",
-    ];
-    if vault {
-        directories.extend(["vault", "vault/Notes", "vault/Boards", "vault/Inbox"]);
-    }
-    directories
+    ]
 }
 
-/// The workspace's own `vault/` is required only when the projection lives
-/// there; in existing-vault mode a leftover `vault/` is allowed and unused.
-fn verify_layout(root: &Path, vault: &VaultPolicy, reading: bool) -> Result<(), WorkspaceError> {
-    for relative in required_directories(vault.uses_workspace_vault()) {
+/// No `vault/` is required or refused: a workspace made before the vault
+/// projection was removed (ADR 0043) may hold one, with a person's notes,
+/// and it is left exactly as it is.
+fn verify_layout(root: &Path, reading: bool) -> Result<(), WorkspaceError> {
+    for &relative in required_directories() {
         let path = root.join(relative);
         // Git omits empty directories. Case journals live in state/cases,
         // not state/events. Retained blobs are checked by digest on read.
@@ -929,10 +724,6 @@ fn verify_layout(root: &Path, vault: &VaultPolicy, reading: bool) -> Result<(), 
                     | "cache"
                     | "local"
                     | "exports"
-                    | "vault"
-                    | "vault/Notes"
-                    | "vault/Boards"
-                    | "vault/Inbox"
             );
         match ensure_directory(&path) {
             Err(WorkspaceError::Io { source, .. })
@@ -941,11 +732,6 @@ fn verify_layout(root: &Path, vault: &VaultPolicy, reading: bool) -> Result<(), 
         }
     }
     ensure_regular_file(&root.join(LOCK_FILE))?;
-    if !vault.enabled && root.join("vault").exists() {
-        return Err(WorkspaceError::LayoutMismatch(
-            "vault directory exists while vault policy is disabled".to_owned(),
-        ));
-    }
     Ok(())
 }
 
@@ -1003,10 +789,9 @@ fn config_text(config: &WorkspaceConfig) -> Result<String, WorkspaceError> {
          # Read this workspace with {PROGRAM_NAME} --workspace DIR brief, where DIR is this directory;\n\
          # do not read state/ or cache/ files directly. See README.txt.\n\
          # Add an import root with {PROGRAM_NAME} init DIR --import-root SOURCE_DIR, not by editing this file.\n\
-         # state/ is canonical evidence and journal data; do not open or sync it as a notes vault.\n\
+         # state/ is canonical evidence and journal data; do not open, edit or sync it as notes.\n\
          # cache/ is rebuildable and can be deleted by cache maintenance.\n\
          # local/ stores machine-specific, noncanonical bookkeeping.\n\
-         # vault/ is an optional child projection; Notes, Boards and Inbox are human-owned.\n\
          # Import roots are read-only inputs. They do not authorize writes or external actions.\n\
          {body}"
     ))
@@ -1456,12 +1241,12 @@ mod tests {
         let inputs = fs::canonicalize(&temp.0).unwrap();
         let root = temp.0.join("casework");
         assert!(matches!(
-            Workspace::init_with_import_roots(&root, false, &[PathBuf::from("relative")]),
+            Workspace::init_with_import_roots(&root, &[PathBuf::from("relative")]),
             Err(WorkspaceError::InvalidImportRoot(_))
         ));
         assert!(!root.exists(), "a rejected import root creates nothing");
         let created =
-            Workspace::init_with_import_roots(&root, false, std::slice::from_ref(&inputs)).unwrap();
+            Workspace::init_with_import_roots(&root, std::slice::from_ref(&inputs)).unwrap();
         assert_eq!(created.config().import_roots, vec![inputs.clone()]);
         let reopened = Workspace::open(&root).unwrap();
         assert_eq!(reopened.config().import_roots, vec![inputs]);
@@ -1473,7 +1258,7 @@ mod tests {
         fs::create_dir(&temp.0).unwrap();
         let marker = DemoMarker {
             scenario: "choice".into(),
-            fixture: "fixtures/vault-goldens/scenario-c".into(),
+            fixture: "fixtures/scenarios/scenario-c".into(),
             seed: 7,
         };
         let config = "schema_version = \"inv.workspace-config.v1\"\nimport_roots = [\".\"]\n\n[vault_policy]\nenabled = true\ninclude_approved_derivatives = false\npreserve_human_folders = true\n";
@@ -1487,14 +1272,17 @@ mod tests {
         let created = Workspace::init_demo(&root, config, marker.clone()).unwrap();
         assert_eq!(created.demo(), Some(&marker));
         assert_eq!(created.config().import_roots, vec![PathBuf::from(".")]);
-        assert!(created.config().vault_policy.enabled);
+        // The fixture's legacy vault settings are accepted but not inherited.
+        assert_eq!(created.config().legacy_vault_policy, None);
+        assert!(!root.join("vault").exists());
         let reopened = Workspace::open(&root).unwrap();
         assert_eq!(reopened.demo(), Some(&marker));
+        assert_eq!(reopened.config().legacy_vault_policy, None);
         assert!(matches!(
             Workspace::init_demo(&root, config, marker),
             Err(WorkspaceError::WorkspaceAlreadyExists(_))
         ));
-        let plain = Workspace::init(&temp.0.join("plain"), false).unwrap();
+        let plain = Workspace::init(&temp.0.join("plain")).unwrap();
         assert_eq!(plain.demo(), None);
         let text = fs::read_to_string(temp.0.join("plain/state/workspace.json")).unwrap();
         assert!(!text.contains("demo"), "{text}");
@@ -1505,7 +1293,7 @@ mod tests {
         let temp = TempDir::new();
         fs::create_dir(&temp.0).unwrap();
         let root = temp.0.join("casework");
-        Workspace::init_with_detector(&root, false, &FixedDetector(local_info())).unwrap();
+        Workspace::init_with_detector(&root, &FixedDetector(local_info())).unwrap();
         let pointer = fs::read_to_string(root.join(POINTER_FILE)).unwrap();
         let config = fs::read_to_string(root.join(CONFIG_FILE)).unwrap();
         let header: String = config
@@ -1538,7 +1326,7 @@ mod tests {
         fs::create_dir(&inputs).unwrap();
         let root = base.join("casework");
         let mut workspace =
-            Workspace::init_with_detector(&root, false, &FixedDetector(local_info())).unwrap();
+            Workspace::init_with_detector(&root, &FixedDetector(local_info())).unwrap();
         assert!(workspace.config().import_roots.is_empty());
 
         for refused in [
@@ -1580,7 +1368,7 @@ mod tests {
         assert_eq!(workspace.config().import_roots, vec![inputs.clone()]);
         let reopened = Workspace::open(&root).unwrap();
         assert_eq!(reopened.config().import_roots, vec![inputs.clone()]);
-        assert_eq!(reopened.config().vault_policy, VaultPolicy::default());
+        assert_eq!(reopened.config().legacy_vault_policy, None);
         assert_ne!(fs::read(root.join(CONFIG_FILE)).unwrap(), before);
         assert!(!root.join("state/tmp/investigation-config").exists());
 
@@ -1601,8 +1389,7 @@ mod tests {
         let temp = TempDir::new();
         fs::create_dir(&temp.0).unwrap();
         let root = temp.0.join("casework");
-        let created =
-            Workspace::init_with_detector(&root, true, &FixedDetector(local_info())).unwrap();
+        let created = Workspace::init_with_detector(&root, &FixedDetector(local_info())).unwrap();
         assert_eq!(created.sequence(), 0);
         assert_eq!(created.id().kind(), Kind::Workspace);
         assert!(root.join("state/cases").is_dir());
@@ -1614,14 +1401,14 @@ mod tests {
         assert!(root.join("cache").is_dir());
         assert!(root.join("local").is_dir());
         assert!(root.join("exports").is_dir());
-        assert!(root.join("vault/Notes").is_dir());
-        assert!(root.join("vault/Boards").is_dir());
-        assert!(root.join("vault/Inbox").is_dir());
+        assert!(
+            !root.join("vault").exists(),
+            "no workspace gets a vault/ (ADR 0043)"
+        );
 
         let opened = Workspace::open(&root).unwrap();
         assert_eq!(opened.id(), created.id());
         assert_eq!(opened.sequence(), 0);
-        assert!(opened.config().vault_policy.enabled);
         let marker_before_open = fs::read(root.join(GENESIS_FILE)).unwrap();
         assert_eq!(
             fs::read(root.join(GENESIS_FILE)).unwrap(),
@@ -1639,7 +1426,7 @@ mod tests {
             name: "nfs".to_owned(),
             magic: Some(0x6969),
         });
-        let error = Workspace::init_with_detector(&root, true, &detector).unwrap_err();
+        let error = Workspace::init_with_detector(&root, &detector).unwrap_err();
         assert!(matches!(
             error,
             WorkspaceError::UnsupportedFilesystem { .. }
@@ -1706,20 +1493,64 @@ mod tests {
 
     #[test]
     fn config_has_role_comments_and_rejects_unknown_top_level_keys() {
-        let config = WorkspaceConfig::initial(true);
+        let config = WorkspaceConfig::initial();
         let text = config_text(&config).unwrap();
         for role in [
             "state/ is canonical",
             "cache/ is rebuildable",
             "local/ stores",
-            "vault/ is an optional",
         ] {
             assert!(text.contains(role));
         }
+        assert!(!text.contains("vault"), "{text}");
         let invalid = String::from(
             "schema_version = 'inv.workspace-config.v1'\nunknown = true\n\n[vault_policy]\nenabled = true\ninclude_approved_derivatives = false\npreserve_human_folders = true\n",
         );
         assert!(toml::from_str::<WorkspaceConfig>(&invalid).is_err());
+    }
+
+    /// A workspace made while the vault projection existed (ADR 0043) still
+    /// opens: its `[vault_policy]` table, whatever it states, is kept as
+    /// written and survives a rewrite of the file, and its `vault/` with a
+    /// person's notes is neither required, refused nor touched.
+    #[test]
+    fn a_workspace_with_the_removed_vault_still_opens_and_keeps_it() {
+        let temp = TempDir::new();
+        fs::create_dir(&temp.0).unwrap();
+        let base = fs::canonicalize(&temp.0).unwrap();
+        let inputs = base.join("inputs");
+        fs::create_dir(&inputs).unwrap();
+        let root = base.join("casework");
+        Workspace::init_with_detector(&root, &FixedDetector(local_info())).unwrap();
+        let legacy = "schema_version = \"inv.workspace-config.v1\"\nimport_roots = []\n\n\
+            [vault_policy]\nenabled = true\ninclude_approved_derivatives = false\n\
+            preserve_human_folders = true\nviewer_release = \"1.15.1\"\n\
+            existing_vault = \"/elsewhere/Notes\"\nmanaged_prefix = \"Investigation\"\n\
+            some_future_key = 3\n";
+        fs::write(root.join(CONFIG_FILE), legacy).unwrap();
+        fs::create_dir_all(root.join("vault/Notes")).unwrap();
+        fs::write(root.join("vault/Notes/mine.md"), "a person's note\n").unwrap();
+
+        let mut workspace = Workspace::open(&root).unwrap();
+        assert_eq!(
+            workspace.config().legacy_existing_vault(),
+            Some((
+                PathBuf::from("/elsewhere/Notes"),
+                Some("Investigation".to_owned())
+            ))
+        );
+        workspace
+            .add_import_roots(std::slice::from_ref(&inputs))
+            .unwrap();
+        let rewritten = fs::read_to_string(root.join(CONFIG_FILE)).unwrap();
+        let table: toml::Table = toml::from_str(&rewritten).unwrap();
+        let kept: toml::Table = toml::from_str(legacy).unwrap();
+        assert_eq!(table["vault_policy"], kept["vault_policy"], "{rewritten}");
+        assert_eq!(
+            fs::read_to_string(root.join("vault/Notes/mine.md")).unwrap(),
+            "a person's note\n"
+        );
+        Workspace::open(&root).unwrap();
     }
 
     #[test]
@@ -1727,7 +1558,7 @@ mod tests {
         let temp = TempDir::new();
         fs::create_dir(&temp.0).unwrap();
         let root = temp.0.join("workspace");
-        Workspace::init_with_detector(&root, false, &FixedDetector(local_info())).unwrap();
+        Workspace::init_with_detector(&root, &FixedDetector(local_info())).unwrap();
         let nested = root.join("child").join("nested");
         fs::create_dir_all(&nested).unwrap();
         let discovered = Workspace::discover(&nested).unwrap();
@@ -1741,7 +1572,7 @@ mod tests {
         let temp = TempDir::new();
         fs::create_dir(&temp.0).unwrap();
         let root = temp.0.join("workspace");
-        Workspace::init_with_detector(&root, false, &FixedDetector(local_info())).unwrap();
+        Workspace::init_with_detector(&root, &FixedDetector(local_info())).unwrap();
         assert_eq!(
             fs::metadata(root.join("state"))
                 .unwrap()

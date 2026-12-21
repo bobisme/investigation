@@ -681,7 +681,7 @@ fn the_commit_lock_is_never_held_across_producer_work() {
     fs::create_dir(&outputs).unwrap();
     // Large enough that the copy reports progress more than once.
     fs::write(outputs.join("result.bin"), vec![5_u8; 300 * 1024]).unwrap();
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let workspace = with_imports(&root, &outputs);
     let lock = root.join(COORDINATION_LOCK);
     let free = || CommitLock::acquire(&lock, Duration::ZERO).is_ok();

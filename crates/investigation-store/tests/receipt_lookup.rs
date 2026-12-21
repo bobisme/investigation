@@ -48,7 +48,7 @@ fn index(lookup: &ReceiptLookup) -> ProjectionStatus {
 fn a_bulk_lookup_answers_each_command_as_a_single_lookup_does() {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    let mut store = Store::open(Workspace::init(&root, false).unwrap());
+    let mut store = Store::open(Workspace::init(&root).unwrap());
     create(&mut store, "first");
     create(&mut store, "second");
     let actor: Actor = ACTOR.parse().unwrap();

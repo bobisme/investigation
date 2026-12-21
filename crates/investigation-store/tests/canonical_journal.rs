@@ -87,7 +87,7 @@ fn every_checked_in_journal_file_is_the_bytes_this_program_writes() {
 
 /// A workspace with one case of three events, and the case.
 fn workspace(root: &Path) -> (Store, Id) {
-    let mut store = Store::open(Workspace::init(root, false).unwrap());
+    let mut store = Store::open(Workspace::init(root).unwrap());
     let record = |store: &mut Store, key: &str, case: Option<Id>, operation: Value| {
         let request = json!({
             "schema_version": "inv.command.v1", "command_id": key, "case_id": case,

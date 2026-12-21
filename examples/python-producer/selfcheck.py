@@ -30,7 +30,7 @@ def check(condition, message):
 def init_workspace(binary, path, import_roots):
     """A fresh workspace that may read `import_roots` and nothing else."""
     check(not os.path.exists(path), "%s already exists; pass an empty --workspace" % path)
-    argv = [binary, "init", path, "--no-vault", "--format", "json"]
+    argv = [binary, "init", path, "--format", "json"]
     for root in import_roots:
         argv += ["--import-root", root]
     done = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)

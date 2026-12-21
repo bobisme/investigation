@@ -294,6 +294,8 @@ fn links_and_workspace_paths_are_refused_and_left_unchanged() {
     symlink("real/AGENTS.md", cwd.join("AGENTS.md")).unwrap();
     symlink("real", cwd.join("linked")).unwrap();
     ok(cwd, &["init", "casework", "--import-root", "."]);
+    // A vault/ folder the removed projection (ADR 0043) left is still inside.
+    fs::create_dir_all(cwd.join("casework/vault/Inbox")).unwrap();
     fs::write(cwd.join("casework/vault/Inbox/AGENTS.md"), "evidence\n").unwrap();
     let before = tree(cwd);
 

@@ -69,7 +69,7 @@ pub(crate) struct Args {
     /// Who the export is for; records classified above it are withheld.
     #[arg(long, value_enum, value_name = "AUDIENCE")]
     audience: AudienceArg,
-    /// New or empty directory to write (a new one for review-vault); default exports/<kind>-<case>-<sequence>-<id> in the workspace.
+    /// New or empty directory to write (a new one for web); default exports/<kind>-<case>-<sequence>-<id> in the workspace.
     #[arg(long, value_name = "DIR")]
     out: Option<PathBuf>,
     /// Fail with the exact exclusions instead of writing an incomplete export.
@@ -119,19 +119,11 @@ export only, and its manifest names the bundle (sequence 0, a bundle digest)
 instead of the case snapshot. The mapping back is listed only in this
 command's output, and with --id-map FILE also in FILE: created new and
 owner-only (0600), never overwritten, never inside the export directory or
-among the workspace's state, vault or configuration (local/ and exports/ are
+among the workspace's state or configuration (local/ and exports/ are
 allowed), and refused for an export that is not remapped. A remapped export
 cannot restore canonical state. Record times (recorded, acquired) show
 exactly in a canonical export, to the UTC day in a remapped one, and not at
 all in a public one.
-
---kind review-vault writes a browsable copy of the case for the audience:
-the vault's notes and plain Markdown table views planned from the records
-the audience may see, never copied from vault/, with Start Here.md, Omitted
-Data.md and reviewed derivative previews under Attachments/. Human notes and
-boards shown records rely on appear as captured (Human Files.md, bytes under
-human/sha256/), never as they are now. It is written only into a directory
-that does not exist yet, and cannot resume the case.
 
 --kind web writes the case as inert HTML to read offline, in a browser or as
 files: index.html opens with the written report for the audience (report
@@ -140,12 +132,13 @@ record ID a link; without one it says so and shows the case overview.
 case/index.html holds every shown record, each at its ID
 (case/index.html#obs-ies), sources/ the retained text with an anchor per line
 (sources/art-x.html#L12), and case-report.md the generated report. No page
-runs a script or loads anything. Like a review copy, it is written only into
+runs a script or loads anything. It is written only into
 a directory that does not exist yet, and cannot resume the case.
 
 --kind workspace-archive copies the canonical state of every case instead:
 each journal to its verified head, the blobs they require, the workspace
-identity, investigation.toml, the vault's human folders and the v1 schemas.
+identity, investigation.toml, the v1 schemas and the human folders (Notes/,
+Boards/, Inbox/) of a vault/ folder the removed vault projection left.
 It takes no --case or --snapshot, is made only for --audience restricted
 because it holds every byte, and is refused while capture staging holds
 evidence the journal does not reference. It keeps canonical IDs and refuses
@@ -182,7 +175,6 @@ Examples:
   investigation export --kind case-report --audience public --case <ID> --snapshot 12 --out ./report-12
   investigation export --kind case-report --audience internal --remap-ids --case <ID>
   investigation export --kind case-report --audience public --case <ID> --out ./report --id-map ./report-ids.json
-  investigation export --kind review-vault --audience internal --case <ID> --out ./review
   investigation export --kind web --audience internal --case <ID> --out ./case-web
   investigation export --kind workspace-archive --audience restricted --out ./backup
   investigation export --kind producer-bundle --audience internal --case <ID> --out ./runs
@@ -285,7 +277,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     }
     let mut retained = if spec.name == export::web::KIND {
         // Source pages and archive discovery can say bytes are unavailable.
-        // Captured human files and review attachments keep their existing gate.
+        // Captured human files and reviewed attachments keep their existing gate.
         let required = bundle_digests(spec, &snapshot, audience);
         read_retained(store, &required)
     } else {
@@ -793,7 +785,7 @@ fn default_name(plan: &ExportPlan) -> String {
 }
 
 /// An export may go anywhere outside the workspace, or under its
-/// `exports/` folder, but never among its canonical state, cache, vault or
+/// `exports/` folder, but never among its canonical state, cache or
 /// configuration.
 pub(crate) fn refuse_workspace_internals(root: &Path, out: &Path) -> Result<(), Failure> {
     let absolute = if out.is_absolute() {
@@ -816,7 +808,7 @@ pub(crate) fn refuse_workspace_internals(root: &Path, out: &Path) -> Result<(), 
         let mut failure = Failure::new(
             ErrorCode::InvalidInput,
             "An export may be written outside the workspace or under its exports/ folder, \
-             not among its state, cache, vault or configuration.",
+             not among its state, cache or configuration.",
         )
         .at("--out");
         failure.error.expected = Some(json!({"under": "exports/"}));
@@ -837,8 +829,7 @@ fn id_map_canonical() -> Failure {
 
 /// Where `--id-map FILE` may go: a new file in an existing directory, not
 /// inside the export directory `out`, and inside the workspace only under
-/// `local/` or `exports/`, never among its state, vault (which is synced
-/// and archived) or configuration. Returns the absolute path to create.
+/// `local/` or `exports/`, never among its state or configuration. Returns the absolute path to create.
 fn check_id_map(root: &Path, file: &Path, out: &Path) -> Result<PathBuf, Failure> {
     let refuse = |message: &str| {
         let mut failure = Failure::new(ErrorCode::InvalidInput, message.to_owned()).at("--id-map");
@@ -884,7 +875,7 @@ fn check_id_map(root: &Path, file: &Path, out: &Path) -> Result<PathBuf, Failure
     {
         let mut failure = refuse(
             "Inside the workspace the --id-map file may go only under local/ or exports/, \
-             never among its state, vault or configuration.",
+             never among its state or configuration.",
         );
         failure.error.expected = Some(json!({"under": ["local/", "exports/"]}));
         return Err(failure);
@@ -956,8 +947,8 @@ fn write_id_map(file: &Path, plan: &ExportPlan, audience: Audience) -> Result<()
 const MAX_PIN_ROUNDS: usize = 4;
 
 /// The retained bytes a case export reads before planning, sorted: the
-/// captured bytes of the human files records rely on (W11.14), for a review
-/// copy the reviewed derivatives it may attach, for a web export the
+/// captured bytes of the human files records rely on (W11.14), for a web
+/// export the reviewed derivatives it may attach, for a web export the
 /// retained sources it shows as pages, and for a producer bundle
 /// the retained artifacts its Runs name. Each is checked against its digest
 /// when read; the planner copies only those the audience may see.

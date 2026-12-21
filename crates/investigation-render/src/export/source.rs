@@ -1,5 +1,6 @@
 //! The disk reads of exports that copy more than records: retained bytes
-//! and, for a workspace archive, the canonical state and human notes.
+//! and, for a workspace archive, the canonical state and the human notes of
+//! a left-over `vault/` (ADR 0043).
 //!
 //! Everything read here is checked before a planner sees it: blob bytes
 //! against their recorded digest and size ([`Retained::insert`]), journal
@@ -9,9 +10,6 @@ use investigation_core::wire::{Digest, Failure};
 use investigation_store::{Store, durable::DurableFs, store::pins::ArchivePin};
 
 use super::{Retained, archive::ArchiveSource};
-
-/// The vault folders that belong to people, in the order they are read.
-pub use investigation_core::human_file::HUMAN_FOLDERS;
 
 /// Read the retained bytes of `digests` from `store`, each checked against
 /// its digest. The seam for kinds that copy retained bytes.
@@ -30,8 +28,9 @@ pub fn read_retained<'a, F: DurableFs>(
 }
 
 /// Read what a workspace archive copies: the verified canonical state, every
-/// required blob, the human notes when the vault is enabled, and the
-/// published contracts the caller passes (`schemas`). The returned pin holds
+/// required blob, the human notes of a `vault/` folder the removed vault
+/// projection left, and the published contracts the caller passes
+/// (`schemas`). The returned pin holds
 /// the recovery heads and every required blob against reclamation: keep it
 /// until the archive is written, then `store.release_pin(pin)`. Dropping it
 /// also ends it, on any error path.
@@ -56,23 +55,20 @@ where
             .insert(blob.digest.clone(), bytes)
             .map_err(|mismatch| integrity(mismatch.to_string()))?;
     }
-    // Through the projection root: the workspace's vault/ or, in
-    // existing-vault mode, the managed prefix of the person's vault.
-    let (human_notes, skipped_notes) = if canonical.vault_enabled {
-        crate::human_files::read_all(store.workspace()).map_err(|error| {
-            let mut failure = error.to_failure();
-            failure.error.message = format!(
-                "{} The human notes could not be read, so the archive was not written.",
-                failure.error.message
-            );
-            failure
-        })?
-    } else {
-        (Vec::new(), Vec::new())
-    };
+    let human = crate::human_files::read_all(store.workspace()).map_err(|error| {
+        let mut failure = error.to_failure();
+        failure.error.message = format!(
+            "{} The human notes could not be read, so the archive was not written.",
+            failure.error.message
+        );
+        failure
+    })?;
+    let legacy_vault = human.is_some();
+    let (human_notes, skipped_notes) = human.unwrap_or_default();
     let source = ArchiveSource {
         canonical,
         retained,
+        legacy_vault,
         human_notes,
         skipped_notes,
         schemas,

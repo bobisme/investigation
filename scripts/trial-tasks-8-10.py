@@ -52,12 +52,12 @@ TASKS = ROOT / "training/trial-tasks/tasks-8-10"
 DEVELOPMENT = TASKS / "development"
 SPEC = TASKS / "tasks-8-10.json"
 DRILLS = ROOT / "fixtures/adversarial-drills"
-GOLDENS = ROOT / "fixtures/vault-goldens"
+GOLDENS = ROOT / "fixtures/scenarios"
 GRADER = runpy.run_path(str(ROOT / "scripts/grade-a-gate.py"))
 COST = runpy.run_path(str(ROOT / "scripts/a-gate-cost.py"))
 # Directories a checked-in workspace needs; git keeps no empty directory.
 REQUIRED = ["state/cases", "state/events", "state/blobs/sha256", "state/checkpoints", "state/staging",
-            "state/locks", "state/tmp", "cache", "local", "exports", "vault/Notes", "vault/Boards", "vault/Inbox"]
+            "state/locks", "state/tmp", "cache", "local", "exports"]
 PROMOTABLE = ("concl-", "dec-")
 FAILURE_CATEGORIES = {"run.invalid", "run.failed", "observation.invalid"}
 GLOBAL_VALUE_OPTIONS = {"--workspace", "--case", "--actor", "--session", "--format"}
@@ -450,16 +450,14 @@ def setup_steps(instance):
     return drill["base"], steps + setup.get("steps", [])
 
 
-def build_base(base, root, binary, vault=False, instance_dir=ROOT):
+def build_base(base, root, binary, instance_dir=ROOT):
     if "workspace" in base:
-        shutil.copytree(GOLDENS / base["workspace"] / "workspace", root)
+        shutil.copytree(GOLDENS / base["workspace"], root)
         for directory in REQUIRED:
             (root / directory).mkdir(parents=True, exist_ok=True)
         return
     root.mkdir(parents=True)
     args = [str(Path(binary).resolve()), "init", ".", "--format", "json"]
-    if not vault:
-        args.append("--no-vault")
     subprocess.run(args, cwd=root, check=True, capture_output=True, env={"PATH": "/nonexistent"})
     config = root / "investigation.toml"
     config.write_text(config.read_text().replace("import_roots = []", 'import_roots = ["."]'))
@@ -513,7 +511,7 @@ def setup(instance_path, out, binary, arm="inv"):
     base, steps = setup_steps(instance)
     if arm == "notes" and not base.get("vault"):
         raise Failed(f"{instance['id']} has no notes arm")
-    build_base(base, root, binary, vault=arm == "notes", instance_dir=Path(instance_path).resolve().parent)
+    build_base(base, root, binary, instance_dir=Path(instance_path).resolve().parent)
     inv = Inv(binary, root)
     replay = Replay(inv, f"{instance['id']}-setup")
     replay.run(steps)
@@ -526,10 +524,13 @@ def setup(instance_path, out, binary, arm="inv"):
     }
     baseline.update(TASK_SETUP[instance["task"]](inv, root, case, instance, replay))
     if arm == "notes":
-        render, _ = inv.json(["vault", "render"])
-        if not render.get("ok"):
-            raise Failed(f"vault render: {render}")
-        shutil.copytree(root / "vault/Cases" / case, work / "notes")
+        # The Markdown vault this arm used to read was removed (ADR 0043): it
+        # reads the case report instead, the Markdown a person gets today.
+        report = evaluator / "case-report"
+        inv.json(["--case", case, "export", "--kind", "case-report", "--audience", "internal",
+                  "--out", str(report)])
+        (work / "notes").mkdir()
+        shutil.copyfile(report / "case-report.md", work / "notes/case-report.md")
         for name in instance["key"].get("source_files", []):
             shutil.copyfile(root / name, work / name)
     task = read_json(SPEC)["tasks"][str(instance["task"])]
@@ -1137,11 +1138,11 @@ def self_check(binary, instances, every_task=False):
             if instance["setup"]["base"].get("vault") if "base" in instance["setup"] else False:
                 notes = Path(scratch) / f"{instance['id']}-notes"
                 setup(path, notes, binary, "notes")
-                overview = notes / "work/notes/Overview.md"
+                overview = notes / "work/notes/case-report.md"
                 if not overview.is_file() or (notes / "work/casework").exists():
-                    raise Failed(f"{instance['id']}: the notes arm holds no overview or holds the workspace")
+                    raise Failed(f"{instance['id']}: the notes arm holds no case report or holds the workspace")
                 answer = next(step["answer"] for step in rehearsal["correct"]["steps"] if "answer" in step)
-                graded = grade(notes, binary, [{"file": "notes/Overview.md", "bytes": overview.stat().st_size}],
+                graded = grade(notes, binary, [{"file": "notes/case-report.md", "bytes": overview.stat().st_size}],
                                answer)
                 if not graded["passed"] or graded["measures"]["per_depth"].get("notes", {}).get("calls") != 1 \
                         or sorted(graded["checks"]) != spec_checks(instance["task"], "notes"):

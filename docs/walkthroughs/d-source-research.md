@@ -23,7 +23,7 @@ investigation demo ./demo-case --scenario research
 
 ```text
 demo  research  <WORKSPACE>
-fixture  fixtures/vault-goldens/scenario-d  replayed 51 transactions  seed 0x5eed0d17
+fixture  fixtures/scenarios/scenario-d  replayed 51 transactions  seed 0x5eed0d17
 case  case-2n1
 ...
 ```

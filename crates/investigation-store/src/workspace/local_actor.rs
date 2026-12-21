@@ -100,7 +100,7 @@ mod tests {
 
     fn workspace() -> (tempfile::TempDir, Workspace) {
         let base = tempfile::tempdir().unwrap();
-        let workspace = Workspace::init(&base.path().join("ws"), false).unwrap();
+        let workspace = Workspace::init(&base.path().join("ws")).unwrap();
         (base, workspace)
     }
 

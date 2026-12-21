@@ -188,7 +188,7 @@ is a complete example with a card and four properties.
 
 Opt-in packs under `methods/`. None is a default and none is compiled into the
 binary: a case uses one only after the adoption steps above, and without a
-pin the core, its views and the vault show nothing from it. Each one loads
+pin the core, its views and its exports show nothing from it. Each one loads
 with no core change and is exercised by a test in `crates/investigation-cli/tests`.
 
 | File | Pack ID | Provides |

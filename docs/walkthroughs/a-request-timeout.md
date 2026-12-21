@@ -20,7 +20,7 @@ investigation demo ./demo-case --scenario debug
 
 ```text
 demo  debug  <WORKSPACE>
-fixture  fixtures/vault-goldens/scenario-a  replayed 29 transactions  seed 0x5eed0a17
+fixture  fixtures/scenarios/scenario-a  replayed 29 transactions  seed 0x5eed0a17
 case  case-ykn
 open step  The validated root cause awaits its attributed retrospective and case closure.
 ...

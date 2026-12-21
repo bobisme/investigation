@@ -29,7 +29,7 @@ fn argv(parts: &[&str]) -> Vec<String> {
 pub(crate) fn init_step() -> Value {
     json!({
         "kind":"initialize_workspace",
-        "argv":argv(&[PROGRAM_NAME, "init", "./casework", "--actor", EXAMPLE_ACTOR, "--no-vault", "--import-root", ".", "--format", "json"]),
+        "argv":argv(&[PROGRAM_NAME, "init", "./casework", "--actor", EXAMPLE_ACTOR, "--import-root", ".", "--format", "json"]),
         "effect":"Creates ./casework, lets it retain copies of files beneath the working directory and records the actor for later writes on this machine. Nothing else is read."
     })
 }
@@ -95,7 +95,7 @@ pub(crate) fn start_text(workspace: &str, init: bool, actor: Option<&Actor>) -> 
     let mut text = String::from("Start a case from a local file:\n");
     if init {
         text.push_str(&format!(
-            "  {PROGRAM_NAME} init ./casework --actor {EXAMPLE_ACTOR} --no-vault --import-root . --format json\n"
+            "  {PROGRAM_NAME} init ./casework --actor {EXAMPLE_ACTOR} --import-root . --format json\n"
         ));
     }
     text.push_str(&format!(
@@ -679,7 +679,6 @@ fn init_argv() -> Vec<String> {
         "./casework",
         "--actor",
         EXAMPLE_ACTOR,
-        "--no-vault",
         "--import-root",
         ".",
         "--format",
@@ -1073,8 +1072,6 @@ pub(crate) fn start_for_source_add(workspace_argv: Vec<String>) -> Option<Vec<St
 const RENAMED: &[(&[&str], &[&str])] = &[
     (&["evidence", "read"], &["source", "read"]),
     (&["evidence"], &["source", "read"]),
-    (&["obsidian", "setup"], &["vault", "obsidian-setup"]),
-    (&["obsidian"], &["vault", "obsidian-setup"]),
     (&["observe"], &["observation", "add"]),
     (&["ingest"], &["source", "ingest"]),
     (&["frontier"], &["gaps", "list"]),
@@ -1410,7 +1407,7 @@ pub(crate) struct CreatedWorkspace {
 /// Create the workspace `start` writes to when none exists: `--workspace
 /// PATH` when PATH is missing or empty, else `./casework` when no workspace
 /// encloses the working directory. The working directory (and the attached
-/// file's directory, when outside it) is the import root; no vault is made;
+/// file's directory, when outside it) is the import root;
 /// `--actor` is recorded as this machine's actor, as `init --actor` does.
 /// Without an actor from `--actor` or AGENT nothing is created: the refusal
 /// names the flag.
@@ -1464,7 +1461,7 @@ pub(crate) fn start_workspace(
     {
         import_roots.push(parent);
     }
-    let workspace = Workspace::init_with_settings(&root, false, &import_roots, None)
+    let workspace = Workspace::init_with_import_roots(&root, &import_roots)
         .map_err(crate::selection::workspace_failure)?;
     if let Some(actor) = &actor {
         workspace
@@ -1492,7 +1489,7 @@ pub(crate) fn announce_created(
         .map(|root| root.display().to_string())
         .collect::<Vec<_>>();
     let mut text = format!(
-        "workspace  created  {root}  (no workspace existed; import root {}; no vault)\n",
+        "workspace  created  {root}  (no workspace existed; import root {})\n",
         roots.join(", ")
     );
     if let Some(actor) = &created.actor {
@@ -1502,7 +1499,7 @@ pub(crate) fn announce_created(
     }
     text.push_str(&format!("Later commands take --workspace {root}.\n"));
     if concise {
-        text = format!("workspace created: {root} (no vault)\n");
+        text = format!("workspace created: {root}\n");
     }
     output.prepend_text(&text);
     output.set_field(

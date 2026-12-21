@@ -6,7 +6,7 @@ The "action" fabricates one deterministic result file. It starts no process, rea
 
 ```sh
 cargo build -p example-rust-producer
-investigation init WS --no-vault          # the runner does this; add OUT to import_roots
+investigation init WS                     # the runner does this; add OUT to import_roots
 example-rust-producer describe
 example-rust-producer run    --workspace WS --output-dir OUT --scenario synthetic-run \
     --producer example-producer --external-run-id run-0001 [--protocol VERSION] [--fault crash-after:attach:1]

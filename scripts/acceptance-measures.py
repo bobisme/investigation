@@ -214,7 +214,6 @@ MEASURES = [
             test(*STORE_LIB[:2], "store::capture::attach::tests::every_acknowledged_attachment_survives_a_crash_with_its_bytes", "acknowledged attachments survive a crash"),
             test(*STORE_LIB[:2], "store::real_crash_tests::local_filesystem_publication_boundaries_and_retry", "publication boundaries on the local filesystem"),
             test(*STORE_LIB[:2], "durable::tests::crash_boundaries_preserve_only_complete_published_bytes", "only complete bytes are published"),
-            test(CLI, "vault_reconcile", "a_retry_under_the_same_command_id_returns_the_original_receipt", "a reconcile retry after a stop before the render, and after a lost response"),
             test(CLI, "drill_closure", "", "closure kill-and-retry drill through the binary"),
             test(CLI, "trial_tasks", "", "trial task 6 rehearsal: an injected lost response is retried without a duplicate", slow=True),
             test(CLI, "conformance", "", "a producer that re-records after a lost response fails conformance", slow=True),
@@ -242,7 +241,6 @@ MEASURES = [
             test(CLI, "adversarial_drills", "drill_2_", "stale-basis: a stale synopsis is never the current answer"),
             test(CLI, "freshness", "a_real_source_withdrawal_shows_needs_review_with_a_reason_chain_at_every_layer", "stale-basis: a withdrawn source turns dependents to needs_review"),
             test(RENDER, "export_reports", "a_stale_reviewed_conclusion_is_never_printed_as_simply_validated", "stale-basis: exports never print a stale review as validated"),
-            test(CLI, "vault_scenarios", "scenario_c_marks_its_stale_review_on_the_review_and_on_the_decision", "stale-basis: Scenario C's changed criterion marks the decision"),
         ],
     },
     {

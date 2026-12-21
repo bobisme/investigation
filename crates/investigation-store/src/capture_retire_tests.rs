@@ -140,7 +140,7 @@ fn fixture() -> Fixture {
     let root = temporary.path().join("workspace");
     let imports = temporary.path().join("outputs");
     fs::create_dir(&imports).unwrap();
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     fs::write(imports.join("result.bin"), b"original bytes").unwrap();
     let mut store = Store::open(with_imports(&root, &imports));
     let declared = store.declare_capture(&declaration()).unwrap();
@@ -443,7 +443,7 @@ fn check_accepts_a_missing_staging_root_after_retirement() {
 fn check_accepts_a_missing_staging_root_without_capture_declarations() {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let staging_root = root.join(STAGING_ROOT);
     fs::remove_dir(&staging_root).unwrap();
 

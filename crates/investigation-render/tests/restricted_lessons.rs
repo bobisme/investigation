@@ -28,7 +28,7 @@ use investigation_render::{
 };
 use investigation_store::{Store, Workspace};
 use serde_json::{Value, json};
-use support::vault;
+use support::notes;
 
 const AUTHOR: &str = "agent:lesson-author";
 const REVIEWER: &str = "human:lesson-reviewer";
@@ -147,7 +147,7 @@ struct Fixture {
 fn fixture() -> Fixture {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("workspace");
-    Workspace::init(&root, true).unwrap();
+    Workspace::init(&root).unwrap();
     let mut owned = Store::open(Workspace::open(&root).unwrap());
     let store = &mut owned;
     let source = create(
@@ -299,7 +299,7 @@ fn no_text_title_or_digest_of_a_restricted_lesson_reaches_a_lower_audience() {
             "{audience:?}\n{note}"
         );
         assert!(
-            vault::property(&note, "inv_withheld").is_none(),
+            notes::property(&note, "inv_withheld").is_none(),
             "{audience:?}"
         );
         // The restricted account's own note, if any, is an ID-only placeholder.
@@ -311,7 +311,7 @@ fn no_text_title_or_digest_of_a_restricted_lesson_reaches_a_lower_audience() {
                 if let Some(entry) = plan.entry(path.as_str()) {
                     let note = String::from_utf8_lossy(entry.content());
                     assert!(
-                        vault::property(&note, "inv_withheld").is_some(),
+                        notes::property(&note, "inv_withheld").is_some(),
                         "{id} {audience:?}\n{note}"
                     );
                 }
@@ -355,19 +355,18 @@ fn the_internal_working_vault_names_the_withheld_lesson_by_id_only() {
 }
 
 /// §16.3: "the existence of an omission needs audience permission". The
-/// working vault renders withheld records as ID-only placeholders for every
-/// audience (`ViewPolicy::audience_policy` always sets `placeholders`), so a
-/// public working vault still has the restricted Retrospective's note file,
-/// Overview and Timeline entries and a `withheld` row in the Retrospectives
-/// view. The review export is what leaves a case (W11.16): its public copy
-/// names none of the restricted lesson's records, in any form, nor its
-/// digest, and says nothing is withheld in the Retrospectives view.
+/// record-note planner renders withheld records as ID-only placeholders for
+/// every audience (`ViewPolicy::audience_policy` always sets
+/// `placeholders`). The web export is what leaves a case (W11.16, ADR
+/// 0043): its public copy names none of the restricted lesson's records, in
+/// any form, nor its digest, and says nothing is withheld in the
+/// Retrospectives view.
 #[test]
-fn a_public_vault_does_not_reveal_that_a_restricted_lesson_exists() {
+fn a_public_web_export_does_not_reveal_that_a_restricted_lesson_exists() {
     let mut fixture = fixture();
     let snapshot =
         ExportSnapshot::read(&mut fixture.store, fixture.source, &Pin::default()).unwrap();
-    let plan = plan_export(kind("review-vault").unwrap(), &snapshot, Audience::Public).unwrap();
+    let plan = plan_export(kind("web").unwrap(), &snapshot, Audience::Public).unwrap();
     let identifiers = plan.identifiers();
     let files: Vec<(String, String)> = plan
         .files()
@@ -403,11 +402,17 @@ fn a_public_vault_does_not_reveal_that_a_restricted_lesson_exists() {
         assert!(!text.contains(RESTRICTED), "{path}");
         assert!(!text.contains(digest), "{path}");
     }
-    let view = files
+    // The view is one section of the page of records.
+    let page = files
         .iter()
-        .find(|(path, _)| path.ends_with("/Views/Retrospectives and Lessons.md"))
+        .find(|(path, _)| path == "case/index.html")
         .map(|(_, text)| text.as_str())
         .unwrap_or_default();
+    let view = page
+        .split_once("<section id=\"view-retrospectives-and-lessons\">")
+        .and_then(|(_, rest)| rest.split_once("</section>"))
+        .map(|(section, _)| section)
+        .unwrap_or_else(|| panic!("{page}"));
     assert!(!view.contains("withheld"), "{view}");
     // Not vacuous: the public account is there.
     assert!(view.contains(&format!("{PUBLIC} method")), "{view}");

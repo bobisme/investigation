@@ -26,7 +26,7 @@ use rustix::{
 };
 
 use super::{ExportError, ExportPlan, MANIFEST_FILE, Product};
-use crate::{RenderError, publish::write_bytes_atomically};
+use crate::{RenderError, atomic::write_bytes_atomically};
 
 const DIRECTORY: OFlags = OFlags::DIRECTORY
     .union(OFlags::RDONLY)

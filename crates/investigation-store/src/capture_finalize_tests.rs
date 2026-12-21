@@ -143,7 +143,7 @@ fn fixture() -> Fixture {
     let root = temporary.path().join("workspace");
     let imports = temporary.path().join("outputs");
     fs::create_dir(&imports).unwrap();
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let mut store = Store::open(with_imports(&root, &imports));
     let declared = store.declare_capture(&declaration()).unwrap();
     Fixture {

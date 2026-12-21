@@ -99,7 +99,7 @@ impl DurableFs for FullDisk {
 fn a_full_disk_during_copy_rejects_the_ingest_instead_of_recording_a_reference() {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    let workspace = Workspace::init(&root, false).unwrap();
+    let workspace = Workspace::init(&root).unwrap();
     let mut store = Store {
         fs: FullDisk(LocalFs::new(workspace.root())),
         workspace,

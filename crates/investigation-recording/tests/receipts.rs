@@ -54,7 +54,7 @@ fn fixture() -> Fixture {
     let root = temporary.path().join("workspace");
     let outputs = temporary.path().join("outputs");
     fs::create_dir(&outputs).unwrap();
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let config = root.join("investigation.toml");
     let contents = fs::read_to_string(&config).unwrap();
     fs::write(

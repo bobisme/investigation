@@ -339,7 +339,7 @@ pub const LIMITS: &[Limit] = &[
         "archive.human_note_bytes",
         archive::MAX_HUMAN_NOTE_BYTES,
         Bytes,
-        "One human note a workspace archive copies from the vault's human folders. A larger note is left out and listed as skipped.",
+        "One note a workspace archive copies from the human folders (Notes/, Boards/, Inbox/) of a vault/ folder the removed vault projection left. A larger note is left out and listed as skipped.",
         NO_REFUSAL,
     ),
     limit(
@@ -347,34 +347,6 @@ pub const LIMITS: &[Limit] = &[
         archive::MAX_HUMAN_NOTES as u64,
         Items,
         "Human notes one workspace archive copies; the rest are left out and listed as skipped.",
-        NO_REFUSAL,
-    ),
-    limit(
-        "vault.note_snapshot_bytes",
-        archive::MAX_NOTE_SNAPSHOT_BYTES,
-        Bytes,
-        "One person-owned vault file (Notes/, Boards/, Inbox/) that vault snapshot-note retains for a record that relies on it.",
-        INVALID_INPUT,
-    ),
-    limit(
-        "vault.moved_note_bytes",
-        archive::MAX_MOVED_NOTE_BYTES,
-        Bytes,
-        "One file a render reads, inside the projection root only, while it looks for a generated note that was moved. A larger file is never taken for one.",
-        NO_REFUSAL,
-    ),
-    limit(
-        "vault.moved_search_files",
-        archive::MAX_MOVED_SEARCH_FILES as u64,
-        Items,
-        "Files one render reads, inside the projection root only, while it looks for moved generated notes. Past the bound an unfound note stays reported as missing.",
-        NO_REFUSAL,
-    ),
-    limit(
-        "vault.moved_search_bytes",
-        archive::MAX_MOVED_SEARCH_BYTES,
-        Bytes,
-        "Bytes one render reads, inside the projection root only, while it looks for moved generated notes. Past the bound an unfound note stays reported as missing.",
         NO_REFUSAL,
     ),
     limit(

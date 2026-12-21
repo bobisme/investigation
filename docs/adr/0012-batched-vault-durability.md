@@ -1,6 +1,6 @@
 # ADR 0012 – Vault publication in durability batches, and unchanged files known by their status
 
-Accepted with PERF.07 (bn-kxx5); 2026-11-23. Refines plan §12.7 and [ADR 0009](0009-incremental-vault-render.md). Modules: [publish](../../crates/investigation-render/src/publish.rs), [fingerprint](../../crates/investigation-render/src/fingerprint.rs), [manifest](../../crates/investigation-render/src/manifest.rs).
+**Superseded by [ADR 0043](0043-remove-the-markdown-vault-projection.md)** (2026-12-21): the vault projection, its publisher and its renders were removed; this record is kept as history. Accepted with PERF.07 (bn-kxx5); 2026-11-23. Refines plan §12.7 and [ADR 0009](0009-incremental-vault-render.md). Modules: [publish](../../crates/investigation-render/src/publish.rs), [fingerprint](../../crates/investigation-render/src/fingerprint.rs), [manifest](../../crates/investigation-render/src/manifest.rs).
 
 **Context.** The W12.08 load test (bn-hli9) found a full render of 49,401 notes took 25 to 30 minutes, and 99% of that was `fsync`: each file was synced, renamed, and its directory synced, about two syncs per note at about 12 ms each on the shared machine. A render with nothing to write took 23 s and 1.4 GiB at that size: it read and hashed every note, held the whole plan more than once, and stored the 25 MB manifest twice with a sync each time.
 

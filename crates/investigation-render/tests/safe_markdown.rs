@@ -637,9 +637,9 @@ const SECTIONS: &[&str] = &[
 ];
 
 #[test]
-fn hostile_titles_render_into_inert_vault_notes() {
+fn hostile_titles_render_into_inert_record_notes() {
     let directory = tempfile::tempdir().unwrap();
-    let workspace = Workspace::init(&directory.path().join("workspace"), true).unwrap();
+    let workspace = Workspace::init(&directory.path().join("workspace")).unwrap();
     let mut store = Store::open(workspace);
     let case_id = submit(
         &mut store,
@@ -782,10 +782,7 @@ fn hostile_titles_render_into_inert_vault_notes() {
         masked.push_str(&note[last.min(note.len())..]);
         assert_eq!(headings, 1, "{path}: exactly one H1");
         assert_eq!(quotes, 1, "{path}: the banner is the only quote or callout");
-        assert!(
-            note.starts_with("---\n") || path == "Start Here.md",
-            "{path}"
-        );
+        assert!(note.starts_with("---\n"), "{path}");
         if let Some(found) = obsidian_syntax(&masked) {
             panic!("{path}: {found}");
         }
@@ -793,7 +790,7 @@ fn hostile_titles_render_into_inert_vault_notes() {
             // Callouts and block references come only from the templates.
             if let Some(at) = line.find("[!") {
                 assert!(
-                    line[at..].starts_with("[!warning] Tool-owned projection"),
+                    line[at..].starts_with("[!info] Generated note"),
                     "{path}: {line}"
                 );
             }

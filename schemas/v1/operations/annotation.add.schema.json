@@ -230,7 +230,7 @@
           "type": "null"
         }
       ],
-      "description": "The person-owned vault file whose exact bytes the artifact content\ncaptured (a note snapshot). Only with artifact content and role\n`note`. `investigation vault snapshot-note` writes it."
+      "description": "The person-owned vault file whose exact bytes the artifact content\ncaptured (a note snapshot). Only with artifact content and role\n`note`. The removed `vault snapshot-note` command wrote it; it stays\naccepted so recorded snapshots replay (ADR 0043)."
     },
     "role": {
       "anyOf": [

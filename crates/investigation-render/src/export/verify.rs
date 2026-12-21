@@ -672,8 +672,9 @@ impl std::error::Error for RestoreError {}
 
 /// Write the canonical members of the archive in `dir` below `root`, which
 /// must not exist, and the empty skeleton around them, so that
-/// [`Workspace::open`] accepts it. With `human_notes`, the human notes go
-/// back to their vault paths. Each member is hashed while it is copied and
+/// [`Workspace::open`] accepts it. With `human_notes`, the human notes the
+/// archive lists (from a workspace's `vault/` human folders) go back to
+/// their paths under `vault/`. Each member is hashed while it is copied and
 /// must equal its manifest digest. Call only after [`verify_export`]
 /// found no problem, or through [`verify_into`], which `archive restore` and
 /// `archive fork` publish from (see [`super::restore`]).
@@ -703,7 +704,7 @@ pub fn restore_into(
         copy_member(dir, &file.path, &file.sha256, &root.join(relative))?;
     }
     let cases: Vec<Id> = index.cases.iter().map(|case| case.case_id).collect();
-    restore_layout(root, index.vault_enabled, &cases)
+    restore_layout(root, &cases)
         .map_err(|error| RestoreError::Io(None, io::Error::other(error.to_string())))?;
     if human_notes && index.vault_enabled {
         for note in &index.human_notes {

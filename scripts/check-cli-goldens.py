@@ -26,9 +26,9 @@ SCOPES = (
     ("review", "submit"),
     ("observation", "list"), ("hypothesis", "list"), ("assessment", "list"), ("conclusion", "list"),
     ("option", "list"), ("decision", "list"), ("capture", "begin"),
-    ("capture", "append"), ("capture", "attach"), ("vault", "render"), ("vault", "status"),
-    ("vault", "conflicts"), ("vault", "reconcile"), ("vault", "copy-map"), ("vault", "remove"), ("vault", "unrelease"), ("vault", "clean-conflicts"), ("vault", "snapshot-note"), ("vault", "note-snapshots"), ("export",), ("archive", "verify"), ("archive", "restore"), ("archive", "fork"), ("archive", "pins", "release"), ("workspace", "config", "list"), ("workspace", "config", "get"), ("workspace", "config", "path"), ("workspace", "config", "set"), ("workspace", "config", "unset"), ("workspace", "doctor"), ("workspace", "doctor", "bundle"),
-    ("integration", "show"), ("integration", "apply"), ("integration", "remove"), ("integration", "inspect"), ("vault", "obsidian-setup"), ("web",),
+    ("capture", "append"), ("capture", "attach"),
+    ("export",), ("archive", "verify"), ("archive", "restore"), ("archive", "fork"), ("archive", "pins", "release"), ("workspace", "config", "list"), ("workspace", "config", "get"), ("workspace", "config", "path"), ("workspace", "doctor"), ("workspace", "doctor", "bundle"),
+    ("integration", "show"), ("integration", "apply"), ("integration", "remove"), ("integration", "inspect"), ("web",),
 )
 
 

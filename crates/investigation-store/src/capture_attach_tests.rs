@@ -36,7 +36,7 @@ fn fixture() -> Fixture {
     let root = temporary.path().join("workspace");
     let imports = temporary.path().join("outputs");
     fs::create_dir(&imports).unwrap();
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let mut store = Store::open(with_imports(&root, &imports));
     let declared = store.declare_capture(&declaration()).unwrap();
     Fixture {
@@ -368,7 +368,7 @@ fn sources_outside_an_import_root_or_reached_through_links_are_refused() {
 fn a_workspace_without_import_roots_refuses_file_sources() {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    let mut store = Store::open(Workspace::init(&root, false).unwrap());
+    let mut store = Store::open(Workspace::init(&root).unwrap());
     let handle = store
         .declare_capture(&declaration())
         .unwrap()

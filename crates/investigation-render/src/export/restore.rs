@@ -14,8 +14,8 @@
 //!    head (see `investigation_store::workspace::ForkMarker`).
 //! 4. The disposable index is rebuilt from the journal, and `check` runs on
 //!    the staged workspace. It must pass with every case head equal to the
-//!    archive's, and with a current index. Cache, index and vault are never
-//!    copied from the archive, which holds none of them.
+//!    archive's, and with a current index. Cache and index are never
+//!    copied from the archive, which holds neither.
 //! 5. Every staged directory is synced. Publication then moves each
 //!    top-level entry into PATH with a no-replace rename, and moves `state/`,
 //!    which holds the workspace marker, last. Until that last rename PATH
@@ -25,9 +25,9 @@
 //!
 //! A restore killed at any point therefore leaves PATH either refused as
 //! incomplete or complete and checked, never a workspace that passes for one
-//! it is not. A non-empty PATH is refused, an interrupted one included. The
-//! vault, when enabled, is rendered afterwards by the caller, like any
-//! `vault render`.
+//! it is not. A non-empty PATH is refused, an interrupted one included.
+//! Human notes the archive copied from a left-over `vault/` are put back
+//! under `vault/`; nothing is rendered (ADR 0043).
 //!
 //! **Ownership and resume.** The staging folder holds `owner.json`, written
 //! (staged, synced, renamed) before anything else, naming the archive's

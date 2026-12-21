@@ -2,7 +2,7 @@
 //! plan out.
 //!
 //! Nothing in this module (or in [`crate::layout`], [`crate::templates`],
-//! [`crate::note`], [`crate::text`], [`crate::yaml`], [`crate::policy`] and [`crate::map`]) may touch the filesystem, read a clock, or use
+//! [`crate::note`], [`crate::text`], [`crate::yaml`] and [`crate::policy`]) may touch the filesystem, read a clock, or use
 //! randomness or hash-order iteration. A test scans these sources to keep it
 //! that way. Identical inputs therefore give byte-identical plans.
 
@@ -17,10 +17,7 @@ use investigation_core::{
 };
 use investigation_store::journal::hash_bytes;
 
-use crate::{
-    CaseSnapshot, RenderError, VerifiedSnapshot, ViewPolicy, layout, marker, note::NoteContext,
-    start_here::EntryHealth, templates,
-};
+use crate::{RenderError, VerifiedSnapshot, ViewPolicy, layout, note::NoteContext, templates};
 
 /// Identifies the vault renderer's output format. Bump it whenever the bytes
 /// produced for the same snapshot and policy change.
@@ -382,18 +379,6 @@ impl PlanBuilder {
         Ok(())
     }
 
-    /// Add every entry `other` collected, as [`PlanBuilder::add`] would, in
-    /// its canonical order, keeping the digests `other` computed.
-    pub(crate) fn absorb(&mut self, other: Self) -> Result<(), RenderError> {
-        for (key, entry) in other.entries {
-            if !self.folded.insert(entry.path.as_str().to_lowercase()) {
-                return Err(RenderError::DuplicatePath(entry.path.0));
-            }
-            self.entries.insert(key, entry);
-        }
-        Ok(())
-    }
-
     pub fn finish(self) -> RenderPlan {
         RenderPlan {
             generation: self.generation,
@@ -402,135 +387,23 @@ impl PlanBuilder {
     }
 }
 
-/// Plans one destination's files from a verified snapshot.
-///
-/// Implementations must be pure: the same snapshot and policy must give a
-/// byte-identical plan. The vault uses [`VaultRenderer`]; exports implement
-/// this trait for their own layouts and reuse the publisher pattern.
-pub trait CaseRenderer {
-    fn render(
-        &self,
-        snapshot: &VerifiedSnapshot,
-        policy: &ViewPolicy,
-    ) -> Result<RenderPlan, RenderError>;
-
-    /// `plan` (planned from `snapshot` and `policy`) with its entry note
-    /// re-planned to announce `health`: a partial render or recorded drift.
-    /// The generation and every other entry are unchanged. The default, for
-    /// layouts without an entry note, returns the plan as it is.
-    fn announce(
-        &self,
-        plan: &RenderPlan,
-        _snapshot: &VerifiedSnapshot,
-        _policy: &ViewPolicy,
-        _health: &EntryHealth,
-    ) -> Result<RenderPlan, RenderError> {
-        Ok(plan.clone())
+/// Plan the record notes of every case in `snapshot` under `policy`: for
+/// each case a note per record, its static views and its Overview, each
+/// note naming the case head it shows. The web export plans one case's
+/// notes for its audience (`export::review_vault`); this plans them all, as
+/// the tests read them.
+pub fn render(snapshot: &VerifiedSnapshot, policy: &ViewPolicy) -> Result<RenderPlan, RenderError> {
+    let generation = Generation::new(RENDERER_VERSION, snapshot, policy);
+    let mut plan = PlanBuilder::new(generation.clone());
+    for case in snapshot.cases() {
+        let notes = NoteContext::new(case, policy, &generation);
+        plan_case(&notes, &mut plan)?;
     }
+    crate::marker::stamp_plan(plan.finish(), snapshot)
 }
-
-/// The working vault layout: one note per record, one overview and a set of
-/// static table views per case, and `Start Here.md`.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct VaultRenderer;
-
-impl CaseRenderer for VaultRenderer {
-    fn render(
-        &self,
-        snapshot: &VerifiedSnapshot,
-        policy: &ViewPolicy,
-    ) -> Result<RenderPlan, RenderError> {
-        let _links = layout::LinkRoot::enter(policy.vault_prefix.as_deref());
-        let generation = Generation::new(RENDERER_VERSION, snapshot, policy);
-        let mut plan = PlanBuilder::new(generation.clone());
-        // Each case is planned on its own, so cases are planned in parallel
-        // and their files added in case order: the plan is the one a
-        // sequential pass gives, and so is the first error. A case's context
-        // is dropped once its files are planned.
-        let cases: Vec<&CaseSnapshot> = snapshot.cases().collect();
-        let threads = investigation_store::parallel::threads(PLANNING_THREADS);
-        let planned = investigation_store::parallel::in_parallel(&cases, threads, |case| {
-            let _links = layout::LinkRoot::enter(policy.vault_prefix.as_deref());
-            let notes = NoteContext::new(case, policy, &generation);
-            let mut files = PlanBuilder::new(generation.clone());
-            plan_case(&notes, &mut files).map(|()| files)
-        });
-        for files in planned {
-            plan.absorb(files?)?;
-        }
-        // The entry note describes the first cases only.
-        let contexts: Vec<NoteContext<'_>> = cases
-            .iter()
-            .take(crate::start_here::MAX_CASES)
-            .map(|case| NoteContext::new(case, policy, &generation))
-            .collect();
-        let content = templates::start_here(
-            snapshot,
-            &contexts,
-            policy,
-            &generation,
-            &EntryHealth::default(),
-        )?;
-        plan.add(Phase::Entry, layout::start_here()?, content, None)?;
-        marker::stamp_plan(plan.finish(), snapshot)
-    }
-
-    fn announce(
-        &self,
-        plan: &RenderPlan,
-        snapshot: &VerifiedSnapshot,
-        policy: &ViewPolicy,
-        health: &EntryHealth,
-    ) -> Result<RenderPlan, RenderError> {
-        let _links = layout::LinkRoot::enter(policy.vault_prefix.as_deref());
-        let generation = plan.generation().clone();
-        let contexts: Vec<NoteContext<'_>> = snapshot
-            .cases()
-            .take(crate::start_here::MAX_CASES)
-            .map(|case| NoteContext::new(case, policy, &generation))
-            .collect();
-        let content = templates::start_here(snapshot, &contexts, policy, &generation, health)?;
-        let path = layout::start_here()?;
-        // Every other entry is shared with `plan`, already stamped.
-        if let Some(index) = plan
-            .entries()
-            .iter()
-            .position(|entry| entry.path() == &path)
-        {
-            let stamped = marker::stamp_note(&path, &content, snapshot, &generation)?;
-            let mut announced = plan.clone();
-            announced.replace_content(index, stamped);
-            return Ok(announced);
-        }
-        let mut builder = PlanBuilder::new(generation.clone());
-        for entry in plan.entries() {
-            let content = if entry.path() == &path {
-                content.clone().into_bytes()
-            } else {
-                entry.content().to_vec()
-            };
-            builder.add(
-                entry.phase(),
-                entry.path().clone(),
-                content,
-                entry.projects(),
-            )?;
-        }
-        if plan.entry(path.as_str()).is_none() {
-            builder.add(Phase::Entry, path, content, None)?;
-        }
-        // Stamping verifies the markers already present and adds the new
-        // note's generation marker.
-        marker::stamp_plan(builder.finish(), snapshot)
-    }
-}
-
-/// At most this many threads plan cases at once.
-const PLANNING_THREADS: usize = 8;
 
 /// Add one case's files to `plan`: a note per record of the case `notes`
-/// plans from, its static views (and Bases or map when the policy allows
-/// them) and its Overview. The working vault and the review export share it.
+/// plans from, its static views and its Overview.
 pub(crate) fn plan_case(
     notes: &NoteContext<'_>,
     plan: &mut PlanBuilder,
@@ -548,16 +421,9 @@ pub(crate) fn plan_case(
         plan.add(Phase::Records, path, content, Some(id))?;
     }
     let views = crate::records::views::plan(notes)?;
-    let map = crate::map::plan(notes, &views)?;
-    let content = templates::case_overview(notes, &views, map.as_ref())?;
+    let content = templates::case_overview(notes, &views)?;
     for view in views {
         plan.add(Phase::Views, view.path, view.content, None)?;
-        if let Some((path, content)) = view.base {
-            plan.add(Phase::Views, path, content, None)?;
-        }
-    }
-    for (path, content) in map.into_iter().flat_map(|map| map.files) {
-        plan.add(Phase::Views, path, content, None)?;
     }
     plan.add(
         Phase::Views,
@@ -565,11 +431,6 @@ pub(crate) fn plan_case(
         content,
         Some(case.case_id()),
     )
-}
-
-/// Plan the working vault for `snapshot` under `policy`.
-pub fn render(snapshot: &VerifiedSnapshot, policy: &ViewPolicy) -> Result<RenderPlan, RenderError> {
-    VaultRenderer.render(snapshot, policy)
 }
 
 #[cfg(test)]
@@ -609,7 +470,7 @@ mod tests {
 
     /// The planner modules must stay free of side effects. This is a coarse
     /// textual guard; the type-level guard is that planning takes only
-    /// in-memory values and the publisher requires a [`crate::RenderLock`].
+    /// in-memory values.
     #[test]
     fn planner_sources_have_no_filesystem_clock_or_randomness() {
         let sources = [
@@ -622,12 +483,8 @@ mod tests {
             ("text.rs", include_str!("text.rs")),
             ("yaml.rs", include_str!("yaml.rs")),
             ("marker.rs", include_str!("marker.rs")),
-            ("start_here.rs", include_str!("start_here.rs")),
             ("records/views.rs", include_str!("records/views.rs")),
             ("records/matrix.rs", include_str!("records/matrix.rs")),
-            ("bases.rs", include_str!("bases.rs")),
-            ("map.rs", include_str!("map.rs")),
-            ("compat.rs", include_str!("compat.rs")),
         ];
         let forbidden = [
             ["std", "::fs"].concat(),

@@ -67,13 +67,7 @@ fn layout_repair_is_explicit_and_restores_writes_to_an_existing_case() {
     for lock in [COORDINATION, &case_lock] {
         fs::remove_file(root.join(lock)).unwrap();
     }
-    for dir in [
-        "state/locks",
-        "state/events",
-        "state/staging",
-        "state/tmp",
-        "vault/Notes",
-    ] {
+    for dir in ["state/locks", "state/events", "state/staging", "state/tmp"] {
         fs::remove_dir(root.join(dir)).unwrap();
     }
     let cache = root.join("cache");
@@ -89,13 +83,7 @@ fn layout_repair_is_explicit_and_restores_writes_to_an_existing_case() {
     );
     assert_eq!(
         preview["directories"],
-        serde_json::json!([
-            "state/events",
-            "state/staging",
-            "state/locks",
-            "state/tmp",
-            "vault/Notes"
-        ])
+        serde_json::json!(["state/events", "state/staging", "state/locks", "state/tmp"])
     );
     assert!(
         preview["warnings"][0]

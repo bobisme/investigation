@@ -444,7 +444,7 @@ impl Run {
     fn scaffold(graph: &Graph) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("workspace");
-        Workspace::init(&root, false).unwrap();
+        Workspace::init(&root).unwrap();
         let config = root.join("investigation.toml");
         let contents = fs::read_to_string(&config).unwrap();
         fs::write(

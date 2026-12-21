@@ -51,24 +51,11 @@ use crate::{
 pub const MARKER_FILE: &str = "state/workspace.json";
 /// The owner configuration, relative to the workspace root.
 pub const CONFIG_FILE: &str = "investigation.toml";
-/// Largest human note an archive copies; a larger one is listed as skipped.
+/// Largest human note an archive copies from a left-over `vault/` (ADR
+/// 0043); a larger one is listed as skipped.
 pub const MAX_HUMAN_NOTE_BYTES: u64 = 16 << 20;
 /// Most human notes one archive copies; the rest are listed as skipped.
 pub const MAX_HUMAN_NOTES: usize = 10_000;
-/// Largest person-owned vault file `vault snapshot-note` retains; a larger
-/// one is refused. The archive's per-note bound, so every file a record can
-/// rely on is one an archive would also copy.
-pub const MAX_NOTE_SNAPSHOT_BYTES: u64 = MAX_HUMAN_NOTE_BYTES;
-/// Largest file a render reads while it looks for a generated note that was
-/// moved; a larger file is never taken for one.
-pub const MAX_MOVED_NOTE_BYTES: u64 = 16 << 20;
-/// Most files one render reads while it looks for moved generated notes. The
-/// search covers only the projection root (the managed prefix in
-/// existing-vault mode); once a bound is reached, no further file is read
-/// and an unfound note stays diagnosed as missing.
-pub const MAX_MOVED_SEARCH_FILES: usize = 2_000;
-/// Most bytes one render reads while it looks for moved generated notes.
-pub const MAX_MOVED_SEARCH_BYTES: u64 = 256 << 20;
 /// Largest manifest or index `archive verify` reads.
 pub const MAX_INDEX_BYTES: u64 = 64 << 20;
 /// The coordination lock, relative to the workspace root.
@@ -148,8 +135,6 @@ pub struct CanonicalState {
     pub marker: Vec<u8>,
     /// The bytes of [`CONFIG_FILE`].
     pub config: Vec<u8>,
-    /// Whether the configuration enables the vault.
-    pub vault_enabled: bool,
     /// Every case, in ID order.
     pub cases: Vec<CaseJournal>,
     /// Every required blob, in digest order.
@@ -201,7 +186,6 @@ impl<F: DurableFs> Store<F> {
             workspace_id: self.workspace.id(),
             marker,
             config,
-            vault_enabled: self.workspace.config().vault_policy.enabled,
             cases,
             blobs,
             not_retained,
@@ -430,10 +414,10 @@ pub fn required_blobs<'a>(
 /// Existing directories are kept; an existing lock or pointer file is an
 /// error, so nothing restored is overwritten. `cases` names the case
 /// directories whose `commit.lock` to create.
-pub fn restore_layout(root: &Path, vault: bool, cases: &[Id]) -> Result<(), WorkspaceError> {
+pub fn restore_layout(root: &Path, cases: &[Id]) -> Result<(), WorkspaceError> {
     let mut builder = fs::DirBuilder::new();
     builder.recursive(true).mode(0o700);
-    for relative in workspace::required_directories(vault) {
+    for &relative in workspace::required_directories() {
         let path = root.join(relative);
         builder
             .create(&path)

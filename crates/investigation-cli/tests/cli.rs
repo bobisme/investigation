@@ -653,11 +653,14 @@ fn init_is_idempotent_and_discovery_uses_nearest_workspace() {
     let dir = tempfile::tempdir().unwrap();
     let cwd = dir.path();
     let outer = run(cwd, &["init", "outer", "--json"], None, 0);
-    assert!(cwd.join("outer/vault/Notes").is_dir());
+    // ADR 0043: no vault/ any more; --no-vault is accepted and changes nothing.
+    assert!(!cwd.join("outer/vault").exists());
+    assert!(outer["layout"].get("projection").is_none(), "{outer}");
     let refreshed = run(cwd, &["init", "outer", "--no-vault", "--json"], None, 0);
     assert_eq!(refreshed["workspace_id"], outer["workspace_id"]);
     assert_eq!(refreshed["result"], "already_initialized");
-    assert_eq!(refreshed["layout"]["projection"], "vault/");
+    assert!(!cwd.join("outer/vault").exists());
+    fs::create_dir_all(cwd.join("outer/vault/Notes")).unwrap();
 
     // A workspace inside another is refused unless asked for (W17.09).
     let refused = run(
@@ -668,7 +671,7 @@ fn init_is_idempotent_and_discovery_uses_nearest_workspace() {
     );
     assert_eq!(refused["error"]["code"], "INVALID_INPUT");
     assert!(!cwd.join("outer/vault/Notes/inner").exists());
-    let inner = run(
+    let nested = run(
         cwd,
         &[
             "init",
@@ -680,7 +683,7 @@ fn init_is_idempotent_and_discovery_uses_nearest_workspace() {
         None,
         0,
     );
-    assert!(inner["layout"]["projection"].is_null());
+    assert!(nested["workspace_id"].is_string(), "{nested}");
     let inner = cwd.join("outer/vault/Notes/inner");
     let shell = inner.join("local");
     let (_, receipt) = create_case(&shell, "inner-only");

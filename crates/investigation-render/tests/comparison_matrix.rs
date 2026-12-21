@@ -115,7 +115,7 @@ struct Built {
 fn built(extra_options: usize) -> Built {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("workspace");
-    Workspace::init(&root, true).unwrap();
+    Workspace::init(&root).unwrap();
     let mut store = Store::open(Workspace::open(&root).unwrap());
     let case = create(
         &mut store,

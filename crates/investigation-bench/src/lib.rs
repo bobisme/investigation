@@ -3,14 +3,13 @@
 //! Generates the three synthetic fixtures through the store API, verifies each
 //! with `check`, checks that grouped `next` output is complete against the
 //! generator's ground truth, then times the real `investigation` binary on
-//! warm reads, single-operation mutations, index rebuilds and vault renders.
+//! warm reads, single-operation mutations and index rebuilds.
 //! Results are compared with the plan's targets and returned as one JSON
 //! report. The numbers describe the machine they ran on; the report records
 //! that machine, the build, the sample counts, the warmup and the trial order.
 
 pub mod completeness;
 pub mod fixtures;
-pub mod load;
 pub mod measure;
 pub mod profile;
 
@@ -19,7 +18,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use fixtures::{ChoiceShape, ExcerptShape, Fixture, LargeShape};
+use fixtures::{ChoiceShape, Fixture, LargeShape};
 use investigation_core::identity::{Id, Kind};
 use investigation_store::{Store, Workspace};
 use measure::{Invocation, load_average, summarize, time};
@@ -53,12 +52,10 @@ pub struct Config {
     pub samples: usize,
     /// Untimed runs of each command before its timed samples.
     pub warmup: usize,
-    /// Timed samples of index rebuilds and vault renders.
+    /// Timed samples of index rebuilds.
     pub slow_samples: usize,
-    /// Skip vault render timings.
-    pub skip_render: bool,
     /// Timed seconds per measurement after which sampling stops early,
-    /// once `min_samples` (1 for rebuilds and renders) are taken.
+    /// once `min_samples` (1 for rebuilds) are taken.
     pub budget_seconds: f64,
     /// Fewest timed samples per read and per mutation.
     pub min_samples: usize,
@@ -73,7 +70,6 @@ impl Config {
             samples: 2,
             warmup: 1,
             slow_samples: 1,
-            skip_render: false,
             budget_seconds: 60.0,
             min_samples: 2,
         }
@@ -90,18 +86,16 @@ pub fn run(config: &Config) -> Result<Value, String> {
         .canonicalize()
         .map_err(|error| format!("{}: {error}", config.binary.display()))?;
     let environment = measure::environment(&binary, &config.fixtures_dir);
-    let (exhaustive_shape, sparse_shape, large_shape, excerpt_shape) = match config.scale {
+    let (exhaustive_shape, sparse_shape, large_shape) = match config.scale {
         Scale::Full => (
             ChoiceShape::exhaustive(),
             ChoiceShape::sparse(),
             LargeShape::target(),
-            ExcerptShape::target(),
         ),
         Scale::Smoke => (
             ChoiceShape::exhaustive(),
             ChoiceShape::smoke_sparse(),
             LargeShape::smoke(),
-            ExcerptShape::smoke(),
         ),
     };
 
@@ -136,13 +130,6 @@ pub fn run(config: &Config) -> Result<Value, String> {
     measurements.extend(measure_fixture(config, &binary, &large, &large_profile)?);
     profiles.push(large_profile);
 
-    // Renders only: the excerpt lists of many artifact notes.
-    let excerpts = fixtures::excerpts(&config.fixtures_dir.join("excerpts"), excerpt_shape)?;
-    fixtures_out.push(describe(&binary, &excerpts)?);
-    if !config.skip_render {
-        measurements.extend(measure_renders(config, &binary, &excerpts)?);
-    }
-
     let misses: Vec<Value> = measurements
         .iter()
         .filter(|item| item["verdict"] == "missed")
@@ -166,7 +153,7 @@ pub fn run(config: &Config) -> Result<Value, String> {
             "warm_mutation_p95_ms": MUTATION_TARGET_MS,
             "read_target_applies_to": "brief, report, next (top three), the first page of the gap frontier and of a group drill-down, and retention preview of one Artifact (the holder scan, W11.19)",
             "mutation_target_applies_to": "one record command with one operation, excluding file ingestion and render",
-            "no_target": "index rebuild and vault render are reported without a target",
+            "no_target": "index rebuild is reported without a target",
             "note": "Engineering targets for a documented ordinary workstation, not promises of current performance.",
         },
         "environment": environment,
@@ -175,12 +162,12 @@ pub fn run(config: &Config) -> Result<Value, String> {
             "warm": "each fixture is generated, its index is current and every command runs `warmup` untimed times first, so the page cache holds the workspace",
             "samples_per_read": config.samples,
             "samples_per_mutation": config.samples,
-            "samples_per_rebuild_and_render": config.slow_samples,
+            "samples_per_rebuild": config.slow_samples,
             "warmup_runs_per_command": config.warmup,
             "time_budget_seconds_per_measurement": config.budget_seconds,
             "min_samples_per_read_and_mutation": config.min_samples,
-            "early_stop": "sampling of one measurement stops when its timed samples exceed the budget and it has the minimum (1 for rebuilds and renders); stopped_by_time_budget and stats.n say so",
-            "trial_order": "per fixture: reads interleaved round-robin (warmup rounds first, then timed rounds in the same command order each round, a command leaving the rotation when it has its samples or has spent its budget); then mutations one after another; then index rebuilds; then vault renders (one first render, then rounds of an unchanged re-render and a render after one untimed mutation). Fixtures run in the order exhaustive (completeness only), sparse, large, excerpts (vault renders only: one first render, then unchanged re-renders).",
+            "early_stop": "sampling of one measurement stops when its timed samples exceed the budget and it has the minimum (1 for rebuilds); stopped_by_time_budget and stats.n say so",
+            "trial_order": "per fixture: reads interleaved round-robin (warmup rounds first, then timed rounds in the same command order each round, a command leaving the rotation when it has its samples or has spent its budget); then mutations one after another; then index rebuilds. Fixtures run in the order exhaustive (completeness only), sparse, large.",
             "mutations_change_the_head": "each timed mutation commits a new record, so later samples see a slightly larger journal",
             "noise": "The machine is shared with other parallel jobs; samples include their interference. Load averages are recorded at start, end and per measurement. Compare runs only at similar load.",
         },
@@ -524,52 +511,7 @@ fn measure_fixture(
     }
     out.push(record(fixture, &rebuild, &load_average(), profile));
 
-    if !config.skip_render {
-        let render = Invocation::new(&["vault", "render", "--format", "json"]);
-        let mut first = Measured::new("vault_render_first", render.clone(), None).plan(1, 1);
-        first.samples.push(time(binary, &fixture.root, &render)?.0);
-        out.push(record(fixture, &first, &load_average(), profile));
-        let mut unchanged = Measured::new("vault_render_unchanged", render.clone(), None)
-            .plan(config.slow_samples, 1);
-        let mut after = Measured::new("vault_render_after_one_mutation", render.clone(), None)
-            .plan(config.slow_samples, 1);
-        while unchanged.wants_more(budget_ms) || after.wants_more(budget_ms) {
-            unchanged
-                .samples
-                .push(time(binary, &fixture.root, &render)?.0);
-            mutate()?;
-            after.samples.push(time(binary, &fixture.root, &render)?.0);
-        }
-        let load = load_average();
-        out.push(record(fixture, &unchanged, &load, profile));
-        out.push(record(fixture, &after, &load, profile));
-    }
     Ok(out)
-}
-
-/// A first vault render, then unchanged re-renders, of a fixture measured
-/// for rendering alone.
-fn measure_renders(
-    config: &Config,
-    binary: &Path,
-    fixture: &Fixture,
-) -> Result<Vec<Value>, String> {
-    let budget_ms = config.budget_seconds * 1e3;
-    let render = Invocation::new(&["vault", "render", "--format", "json"]);
-    let mut first = Measured::new("vault_render_first", render.clone(), None).plan(1, 1);
-    first.samples.push(time(binary, &fixture.root, &render)?.0);
-    let mut unchanged =
-        Measured::new("vault_render_unchanged", render, None).plan(config.slow_samples, 1);
-    while unchanged.wants_more(budget_ms) {
-        unchanged
-            .samples
-            .push(time(binary, &fixture.root, &unchanged.command)?.0);
-    }
-    let load = load_average();
-    Ok(vec![
-        record(fixture, &first, &load, &Value::Null),
-        record(fixture, &unchanged, &load, &Value::Null),
-    ])
 }
 
 /// Distinct single-operation commands: a Comparison on a free cell for a

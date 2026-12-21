@@ -33,7 +33,7 @@ fn rejected(error: RecordingError) -> Failure {
 fn fresh() -> (tempfile::TempDir, PathBuf, LocalRecorder) {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let recorder = LocalRecorder::open(&root).unwrap();
     (temporary, root, recorder)
 }

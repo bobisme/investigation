@@ -98,7 +98,7 @@ fn every_scenario_restores_and_forks_to_the_same_heads_states_and_receipts() {
             assert_eq!(value["check"]["index"], "current");
             assert_eq!(value["check"]["heads"], archived["cases"], "{name} {verb}");
             assert_eq!(value["archive"]["export_id"], archived["export_id"]);
-            assert_eq!(value["vault"]["rendered"], true, "{value}");
+            assert!(value.get("vault").is_none(), "{value}");
             // Nothing outside PATH changed, the archive included.
             assert_eq!(
                 files(root, &[path.file_name().unwrap().to_str().unwrap()]),
@@ -119,7 +119,9 @@ fn every_scenario_restores_and_forks_to_the_same_heads_states_and_receipts() {
                 fs::read(path.join("vault/Notes/Plans/next.md")).unwrap(),
                 NOTE
             );
-            assert!(path.join("vault/Start Here.md").is_file());
+            // The human note of the left-over vault/ comes back; nothing is
+            // rendered beside it (ADR 0043).
+            assert_eq!(fs::read_dir(path.join("vault")).unwrap().count(), 1);
             // Disposable state is rebuilt, never carried over.
             assert!(path.join("cache/index.sqlite").is_file());
 

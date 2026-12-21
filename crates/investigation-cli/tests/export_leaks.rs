@@ -2,7 +2,7 @@
 //! current and future, must pass (plan §16.3, §20.4).
 //!
 //! **Fixtures.** Scenarios A, B, C and D (the checked-in workspaces under
-//! `fixtures/vault-goldens/`) and a fresh hostile workspace each get the same
+//! `fixtures/scenarios/`) and a fresh hostile workspace each get the same
 //! canary layer, added through the public binary to one case. Every string a
 //! restricted record carries holds a token starting [`RESTRICTED`], every
 //! internal one [`INTERNAL`], and every public one [`PUBLIC`]; in the hostile
@@ -17,9 +17,9 @@
 //! a public decision whose option is withheld) and the steps and lessons of
 //! a public Retrospective that cite a restricted record (bn-91gz: authored
 //! text may restate what it cites, so it is held at the level of the
-//! highest record it cites). It also leaves a dirty
-//! working vault: a conflict copy and a stale note holding [`DIRTY`], which
-//! no export may ever contain.
+//! highest record it cites). It also leaves a dirty `vault/` folder, as the
+//! removed vault projection (ADR 0043) could have left: a conflict copy and
+//! a stale note holding [`DIRTY`], which no export may ever contain.
 //!
 //! **Matrix.** For every kind in the registry (`export::KINDS`), not a list
 //! kept here, every audience, with and without `--remap-ids`, on every
@@ -81,8 +81,8 @@ const RESTRICTED: &str = "ZRCANARY";
 const INTERNAL: &str = "ZICANARY";
 /// Prefix of every token planted in a public record.
 const PUBLIC: &str = "ZPVISIBLE";
-/// Prefix of every token planted in the working vault's generated area: a
-/// conflict copy and a stale note. No export may ever hold it.
+/// Prefix of every token planted in a left-over `vault/` folder: a conflict
+/// copy and a stale note. No export may ever hold it.
 const DIRTY: &str = "ZDCANARY";
 /// Token in the public fields of a Retrospective whose steps and lessons
 /// cite a restricted record (bn-91gz).
@@ -246,28 +246,7 @@ const CONTRACTS: &[Contract] = &[
         audiences: Audiences::Review,
         shows: &[Channel::Lesson, Channel::RunMeta],
     },
-    Contract {
-        kind: "review-vault",
-        audiences: Audiences::Review,
-        shows: &[
-            Channel::Derived,
-            Channel::Statement,
-            Channel::Rationale,
-            Channel::Selector,
-            Channel::Quote,
-            Channel::FileName,
-            Channel::Source,
-            Channel::Link,
-            Channel::Annotation,
-            Channel::Lesson,
-            Channel::Cited,
-            Channel::NotePath,
-            Channel::NoteBytes,
-            Channel::RunFile,
-            Channel::RunMeta,
-        ],
-    },
-    // The review-vault notes rendered as HTML, the generated case report,
+    // The record notes rendered as HTML, the generated case report,
     // and the retained text of each shown artifact (bn-3jki).
     Contract {
         kind: "web",
@@ -664,30 +643,33 @@ impl Layer<'_> {
         self.create("retrospective.record", payload)
     }
 
+    /// A human note snapshot as the removed `vault snapshot-note` recorded
+    /// one (ADR 0043): the bytes retained by an ordinary ingest, then an
+    /// `annotation.add` (role `note`) on the case naming the file. Exports
+    /// still list and copy the snapshots earlier workspaces hold.
     fn snapshot_note(&mut self, path: &str, bytes: &[u8], level: &str) {
-        let file = self.workspace.join("vault").join(path);
-        fs::create_dir_all(file.parent().unwrap()).unwrap();
-        fs::write(&file, bytes).unwrap();
         let key = self.key("note");
-        let case = self.case.clone();
-        ok(
-            self.workspace,
-            &[
-                "--actor",
-                ACTOR,
-                "--case",
-                &case,
-                "vault",
-                "snapshot-note",
-                path,
-                "--on",
-                &case,
-                "--classification",
-                level,
-                "--command-id",
-                &key,
-            ],
-            None,
+        let file = self.input(&format!("{key}-{}", path.replace('/', "-")), bytes);
+        let receipt = self.ingest(&json!({
+            "schema_version": "inv.ingest.v1", "command_id": key, "actor": ACTOR,
+            "case_id": self.case,
+            "source": {"title": format!("Human file snapshot: {path}"), "identity": path,
+                "format": "text/markdown"},
+            "paths": [file], "classification": level, "extract_text": false
+        }));
+        let item = &receipt["items"][0];
+        let artifact = self.current(item["artifact_id"].as_str().unwrap());
+        let digest = item["digest"].clone();
+        let case = self.current(&self.case.clone());
+        self.create(
+            "annotation.add",
+            json!({
+                "subject_refs": [case],
+                "content": {"kind": "artifact", "artifact_ref": artifact, "digest": digest},
+                "role": "note",
+                "classification": {"level": level, "reason": null, "tags": []},
+                "human_file": {"path": path},
+            }),
         );
     }
 
@@ -1093,7 +1075,7 @@ fn planted(fixture: &str) -> Planted {
         }
     }
 
-    // A dirty working vault: a conflict copy and a stale generated note.
+    // A dirty left-over vault/: a conflict copy and a stale generated note.
     let notes = workspace.join("vault/Cases").join(&case);
     fs::create_dir_all(notes.join("Conclusions")).unwrap();
     fs::write(
@@ -1599,7 +1581,7 @@ fn assert_review_export(
     full: &BTreeSet<(String, String)>,
     problems: &mut Vec<String>,
 ) {
-    // Nothing from the dirty working vault, ever.
+    // Nothing from the dirty left-over vault/, ever.
     let dirty = exported.find(DIRTY);
     expect!(problems, dirty.is_empty(), "{label}: {dirty:#?}");
     // No token above the audience.
@@ -2066,12 +2048,7 @@ fn a_step_or_lesson_citing_a_withheld_record_never_reaches_a_lower_audience_thro
     assert!(problems.is_empty(), "{}", problems.join("\n"));
     // Not vacuous: each kind that shows a single account, and each that
     // lists them, shows this one below `restricted`.
-    for name in [
-        "case-report",
-        "handoff",
-        "method-retrospective",
-        "review-vault",
-    ] {
+    for name in ["case-report", "handoff", "method-retrospective", "web"] {
         assert!(
             reached.contains(name),
             "{name} never shows the account: {reached:?}"
@@ -2295,7 +2272,7 @@ fn adding_a_restricted_record_changes_no_count_a_lower_audience_sees() {
     }
 }
 
-/// bn-18la: the record-time policy is not vacuous. A canonical review copy
+/// bn-18la: the record-time policy is not vacuous. A canonical web export
 /// shows record times exactly, a remapped one shows their day and says so in
 /// its manifest, and a public one shows neither; the matrix checks that no
 /// export of any kind shows more.
@@ -2313,58 +2290,63 @@ fn record_times_show_exactly_to_the_day_or_not_at_all_as_the_policy_says() {
             .to_owned()
     };
 
-    let exact = export(&planted, "review-vault", Audience::Internal, false, None).unwrap();
+    let exact = export(&planted, "web", Audience::Internal, false, None).unwrap();
     assert!(
         times.iter().any(|time| !exact.find(time).is_empty()),
         "a canonical copy shows no record time"
     );
     assert!(!statement(&exact).contains("stamped on records"));
 
-    let day = export(&planted, "review-vault", Audience::Internal, true, None).unwrap();
-    let recorded: Vec<String> = day.find("| Recorded | ");
+    let day = export(&planted, "web", Audience::Internal, true, None).unwrap();
+    let recorded: Vec<String> = day.find("<tr><td>Recorded</td><td>");
     assert!(
         recorded.iter().any(|line| days
             .iter()
-            .any(|day| line.contains(&format!("| recorded | {day} by")))),
+            .any(|day| line.contains(&format!("<td>recorded</td><td>{day} by")))),
         "{recorded:#?}"
     );
-    let acquired = day.find("| Acquired at | `");
+    let acquired = day.find("<tr><td>Acquired at</td><td><code>");
     assert!(!acquired.is_empty());
     for line in &acquired {
         assert!(
             days.iter()
-                .any(|day| line.contains(&format!("`{day}` (offset"))),
+                .any(|day| line.contains(&format!("<code>{day}</code> (offset"))),
             "{line}"
         );
     }
     assert!(statement(&day).ends_with(RecordTimes::Day.statement().unwrap()));
 
-    let none = export(&planted, "review-vault", Audience::Public, false, None).unwrap();
+    let none = export(&planted, "web", Audience::Public, false, None).unwrap();
     for day in &days {
         assert!(none.find(day).is_empty(), "{day}");
     }
     assert!(statement(&none).ends_with(RecordTimes::Omitted.statement().unwrap()));
 }
 
-/// Filtering must not strengthen a recommendation (§16.3), here in the
-/// review copy's Overview: the case's leading outcome is computed on the
-/// full case. When it is withheld from the audience, the copy says its
-/// answer is not stated, rather than promoting the newest outcome it does
-/// show, and its counts cover only the records it shows.
-/// bn-48uc: a review copy lists the human-file snapshots its audience may
-/// see in `Human Files.md` and copies their captured bytes exactly; a
-/// withheld snapshot never appears; bytes that hold an identifier are listed
-/// but never copied, and reported; view tables carry the audience caveat as
-/// a column, and the public copy has neither caveats nor the column.
-#[test]
-fn a_review_copy_shows_only_the_human_files_and_caveats_its_audience_may_see() {
-    let planted = planted("hostile");
-    let human_note = |exported: &Exported| -> Option<String> {
-        exported
-            .files
-            .get("Human Files.md")
-            .map(|bytes| String::from_utf8(bytes.clone()).unwrap())
+/// One `<section id="ID">` of a web export's page of records.
+fn web_section(exported: &Exported, id: &str, restored: bool) -> Option<String> {
+    let page = if restored {
+        exported.restored.get("case/index.html")?.clone()
+    } else {
+        String::from_utf8(exported.files.get("case/index.html")?.clone()).unwrap()
     };
+    let (_, rest) = page.split_once(&format!("<section id=\"{id}\">"))?;
+    let (section, _) = rest.split_once("</section>")?;
+    Some(section.to_owned())
+}
+
+/// bn-48uc: a web export lists the human-file snapshots its audience may
+/// see in its Human Files section and copies their captured bytes exactly;
+/// a withheld snapshot never appears; bytes that hold an identifier are
+/// listed but never copied, and reported; view tables carry the audience
+/// caveat as a column, and the public copy has neither caveats nor the
+/// column. Earlier workspaces hold such snapshots (the command that took
+/// them was removed with the vault projection, ADR 0043).
+#[test]
+fn a_web_export_shows_only_the_human_files_and_caveats_its_audience_may_see() {
+    let planted = planted("hostile");
+    let human_note =
+        |exported: &Exported| -> Option<String> { web_section(exported, "human-files", false) };
     let copies = |exported: &Exported| -> Vec<String> {
         exported
             .files
@@ -2374,7 +2356,7 @@ fn a_review_copy_shows_only_the_human_files_and_caveats_its_audience_may_see() {
             .collect()
     };
 
-    let restricted = export(&planted, "review-vault", Audience::Restricted, false, None).unwrap();
+    let restricted = export(&planted, "web", Audience::Restricted, false, None).unwrap();
     let listed = human_note(&restricted).expect("a restricted copy lists human files");
     for marker in [INTERNAL, RESTRICTED] {
         assert!(
@@ -2388,7 +2370,7 @@ fn a_review_copy_shows_only_the_human_files_and_caveats_its_audience_may_see() {
         );
     }
 
-    let internal = export(&planted, "review-vault", Audience::Internal, false, None).unwrap();
+    let internal = export(&planted, "web", Audience::Internal, false, None).unwrap();
     let listed = human_note(&internal).expect("an internal copy lists human files");
     assert!(
         listed.contains(&Channel::NotePath.token(INTERNAL)),
@@ -2409,13 +2391,23 @@ fn a_review_copy_shows_only_the_human_files_and_caveats_its_audience_may_see() {
     // audience that sees it, and reported to the publisher alone.
     let ids = listed
         .lines()
-        .find(|line| line.contains("`Notes/ids.md`"))
+        .find(|line| line.contains("<code>Notes/ids.md</code>"))
         .unwrap_or_else(|| panic!("{listed}"));
     assert!(
         ids.contains("not copied: the captured bytes hold identifiers"),
         "{ids}"
     );
-    assert!(copied.iter().all(|copy| !copy.contains("See case-")));
+    // The generated case report the web export carries copies such bytes
+    // beside it, as `--kind case-report` does with canonical IDs; a remapped
+    // export copies none.
+    let remapped = export(&planted, "web", Audience::Internal, true, None).unwrap();
+    assert!(
+        remapped
+            .files
+            .iter()
+            .filter(|(path, _)| path.starts_with("human/sha256/"))
+            .all(|(_, bytes)| !String::from_utf8_lossy(bytes).contains("See case-"))
+    );
     let omissions = &internal.receipt["publisher_receipt"]["omissions"];
     assert!(
         omissions.as_array().into_iter().flatten().any(|omission| {
@@ -2424,81 +2416,59 @@ fn a_review_copy_shows_only_the_human_files_and_caveats_its_audience_may_see() {
         }),
         "{omissions:#}"
     );
-    // Start Here links the note; Omitted Data says the live files never come.
-    let entry = String::from_utf8(internal.files["Start Here.md"].clone()).unwrap();
-    assert!(entry.contains("[[Human Files|Human Files]]"), "{entry}");
-    let omitted = String::from_utf8(internal.files["Omitted Data.md"].clone()).unwrap();
+    // The contents link the section; Omitted Data says the live files never
+    // come.
+    let page = String::from_utf8(internal.files["case/index.html"].clone()).unwrap();
+    assert!(page.contains("href=\"#human-files\""), "{page}");
+    let omitted = web_section(&internal, "omitted-data", false).unwrap();
     assert!(omitted.contains("as they are now"), "{omitted}");
     // A view table with a caveated row carries the caveats as a column.
-    let caveat_rows: Vec<&str> = internal
-        .files
-        .iter()
-        .filter(|(path, _)| path.contains("/Views/"))
-        .flat_map(|(_, bytes)| std::str::from_utf8(bytes).unwrap().lines())
-        .filter(|line| line.starts_with('|') && line.contains(Caveat::BasisWithheld.text()))
-        .collect();
     assert!(
-        !caveat_rows.is_empty(),
+        page.lines()
+            .any(|line| line.starts_with("<tr>") && line.contains(Caveat::BasisWithheld.text())),
         "no caveat column in any internal view"
     );
-    let views_with_column = internal
-        .files
-        .iter()
-        .filter(|(path, bytes)| {
-            path.contains("/Views/")
-                && String::from_utf8_lossy(bytes).contains("| Audience caveat |")
-        })
-        .count();
-    assert!(views_with_column > 0);
+    assert!(page.contains("<th>Audience caveat</th>"), "{page}");
 
     // The public copy sees no internal annotation, so no human file, and
     // no caveat or caveat column anywhere.
-    let public = export(&planted, "review-vault", Audience::Public, false, None).unwrap();
+    let public = export(&planted, "web", Audience::Public, false, None).unwrap();
     assert!(human_note(&public).is_none());
     assert!(copies(&public).is_empty());
     assert!(public.find("Audience caveat").is_empty());
-
-    // The working vault never gains the column: it has no audience caveats.
-    let working = read_tree(&planted.workspace.join("vault"));
-    for (path, bytes) in working {
-        assert!(
-            !String::from_utf8_lossy(&bytes).contains("Audience caveat"),
-            "{path}"
-        );
-    }
 }
 
+/// Filtering must not strengthen a recommendation (§16.3), here in the web
+/// export's Overview: the case's leading outcome is computed on the full
+/// case. When it is withheld from the audience, the copy says its answer is
+/// not stated, rather than promoting the newest outcome it does show, and
+/// its counts cover only the records it shows.
 #[test]
-fn a_review_copy_never_promotes_another_answer_over_a_withheld_leading_outcome() {
+fn a_web_export_never_promotes_another_answer_over_a_withheld_leading_outcome() {
     let planted = planted("hostile");
     let overview = |exported: &Exported| -> String {
-        let (_, text) = exported
-            .restored
-            .iter()
-            .find(|(path, _)| path.ends_with("/Overview.md"))
-            .expect("an Overview");
-        text.clone()
+        web_section(exported, &planted.case, true).expect("an Overview")
     };
     // The leading outcome is the internal conclusion resting on restricted
     // evidence: the internal copy states it, with its caveat.
-    let internal = export(&planted, "review-vault", Audience::Internal, false, None).unwrap();
+    let internal = export(&planted, "web", Audience::Internal, false, None).unwrap();
     let text = overview(&internal);
     let answer = text
         .lines()
-        .find(|line| line.starts_with("- Answer: "))
-        .unwrap();
+        .find(|line| line.starts_with("<li>Answer: "))
+        .unwrap_or_else(|| panic!("{text}"));
     assert!(
         answer.contains(&Channel::Statement.token(INTERNAL)),
         "{answer}"
     );
     assert!(text.contains(Caveat::BasisWithheld.text()), "{text}");
     // The public copy does not show it and names no other answer.
-    let public = export(&planted, "review-vault", Audience::Public, false, None).unwrap();
+    let public = export(&planted, "web", Audience::Public, false, None).unwrap();
     let text = overview(&public);
     assert!(
-        text.contains("\n- Answer: not stated in this copy.\n"),
+        text.contains("\n<li>Answer: not stated in this copy.</li>\n"),
         "{text}"
     );
     assert!(text.contains("Our current answer is not stated in this copy,"));
-    assert!(!text.contains("- Answer: [["), "{text}");
+    assert!(!text.contains("<li>Answer: <a "), "{text}");
 }

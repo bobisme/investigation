@@ -61,13 +61,14 @@ def guide(binary):
     with tempfile.TemporaryDirectory(prefix="investigation-quickstart-") as parent:
         assert not any(Path(parent).iterdir())
         stdout = run(block("docs/quickstart.md", "quickstart"), binary, parent)
-        init, started, brief, guidance, rendered, exported = map(json.loads, stdout.splitlines())
+        init, started, brief, guidance, site, exported = map(json.loads, stdout.splitlines())
         assert all(output["ok"] for output in (init, started, brief))
         assert started["command_id"] == "first-source"
         assert brief["snapshot"] == started["snapshot"] == guidance["snapshot"]
         assert isinstance(guidance["recommendations"], list)
-        assert rendered["complete"] is True and rendered["counts"]["written"] > 0
-        assert (Path(parent) / "casework/vault/Start Here.md").is_file()
+        assert site["completeness"] == "complete" and "case/index.html" in site["files"]
+        assert (Path(parent) / "site/index.html").is_file()
+        assert not (Path(parent) / "casework/vault").exists()
         assert exported["completeness"] == "complete"
         assert sorted(exported["files"]) == ["case-report.md", "export-manifest.json"]
         manifest = json.loads((Path(parent) / "report/export-manifest.json").read_text())
@@ -100,4 +101,4 @@ assert binary.name == "investigation"
 readme(binary)
 print("README quickstart passed: one batch wrote every record.")
 guide(binary)
-print("docs/quickstart.md passed from an empty directory: case, brief, next, vault and report.")
+print("docs/quickstart.md passed from an empty directory: case, brief, next, web copy and report.")

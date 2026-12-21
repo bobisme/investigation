@@ -3,7 +3,7 @@
 //! An external program that runs something (a benchmark, a trace collector, a
 //! simulator, a scraper) links this crate to record what happened as one Run:
 //! lifecycle facts, original artifacts and a final manifest. It never needs an
-//! investigative case with hypotheses, a vault, or a model.
+//! investigative case with hypotheses, a viewer, or a model.
 //!
 //! The dependency arrow points inward. Producers import Investigation;
 //! Investigation never imports, names or invokes a producer.
@@ -37,7 +37,7 @@
 //!   runs. Calls take plain data; the recorder calls back into nothing.
 //! - Promote a producer's result to a finding. Assertions stay attributed
 //!   producer claims until an attributed Assessment or Conclusion uses them.
-//! - Depend on a frontend (CLI, MCP server, vault renderer) or on any producer.
+//! - Depend on a frontend (CLI, MCP server, web viewer) or on any producer.
 //!
 //! # One implementation
 //!

@@ -46,7 +46,7 @@ pub(super) fn setup(seed: u64) -> (Store<MemoryFs>, PathBuf) {
         std::process::id(),
         SERIAL.fetch_add(1, Ordering::Relaxed)
     ));
-    let workspace = Workspace::init_with_detector(&root, false, &LocalDetector).unwrap();
+    let workspace = Workspace::init_with_detector(&root, &LocalDetector).unwrap();
     let mut fake = MemoryFs::new();
     for dir in [
         "state",

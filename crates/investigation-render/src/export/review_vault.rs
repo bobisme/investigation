@@ -145,7 +145,6 @@ impl ExportRenderer for ReviewVault {
     }
 
     fn plan(&self, input: &ExportInput<'_>, files: &mut PlanBuilder) -> Result<(), RenderError> {
-        let _links = layout::LinkRoot::enter(None);
         let full = input.case;
         let case_id = full.case_id();
         let included: BTreeSet<Id> = full

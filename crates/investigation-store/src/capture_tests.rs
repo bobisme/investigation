@@ -15,7 +15,7 @@ struct Fixture {
 fn fixture() -> Fixture {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    let store = Store::open(Workspace::init(&root, false).unwrap());
+    let store = Store::open(Workspace::init(&root).unwrap());
     Fixture {
         _temporary: temporary,
         root,

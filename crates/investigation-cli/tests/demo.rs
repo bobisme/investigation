@@ -2,7 +2,7 @@
 //!
 //! - Each scenario, generated twice from the same embedded fixture, gives the
 //!   same canonical bytes (journal, retained blobs, workspace marker), the
-//!   same vault and export bytes, and the same replayed state as read back
+//!   same export bytes, and the same replayed state as read back
 //!   through the disposable index (`brief`, `check`); machine-local lock,
 //!   temporary and cache bytes are not compared.
 //! - The §17.5 command path runs as written in the plan, with only `inv`
@@ -114,8 +114,7 @@ fn reproduces(scenario: &str) {
             "exports",
             "investigation.toml",
             "local",
-            "state",
-            "vault"
+            "state"
         ]
     );
 
@@ -139,8 +138,7 @@ fn reproduces(scenario: &str) {
         );
     }
 
-    // Deterministic owned outputs: the vault and the export.
-    same_files(scenario, "vault", &files(&a, "vault"), &files(&b, "vault"));
+    // Deterministic owned output: the export.
     let exports = files(&a, "exports");
     same_files(scenario, "export", &exports, &files(&b, "exports"));
     assert!(
@@ -206,7 +204,7 @@ fn plan_tutorial_path_runs_as_written_and_ends_with_a_decision_record() {
             }
         })
         .collect();
-    assert_eq!(commands.len(), 8, "{section}");
+    assert_eq!(commands.len(), 7, "{section}");
     assert_eq!(
         commands[0][..2],
         ["demo".to_owned(), "./demo-case".to_owned()]

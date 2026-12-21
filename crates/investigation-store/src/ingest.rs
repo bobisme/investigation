@@ -356,25 +356,6 @@ impl<F: DurableFs> Store<F> {
         )
     }
 
-    /// [`Self::ingest`] of bytes the caller read from a local file itself,
-    /// such as a person-owned vault note read without following links
-    /// (plan §12.1). The manifest names them as stdin content; they are
-    /// recorded with the `local_file` acquisition channel instead of
-    /// `producer`. Everything else is an ordinary ingest.
-    pub fn ingest_local_bytes(
-        &mut self,
-        manifest: &[u8],
-        bytes: &mut dyn Read,
-    ) -> Result<IngestReceipt, Failure> {
-        self.ingest_channel(
-            manifest,
-            Some(bytes),
-            AcquisitionChannel::LocalFile,
-            None,
-            &mut |_| {},
-        )
-    }
-
     fn ingest_channel(
         &mut self,
         bytes: &[u8],

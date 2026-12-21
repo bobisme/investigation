@@ -288,7 +288,7 @@ fn preview(store: &mut Store, global: &Global, args: &PreviewArgs) -> Result<Out
             .filter_map(|item| item["size_bytes"].as_u64())
             .sum()
     };
-    let copies = downstream(store, &replay.state, &root, &releasing);
+    let copies = downstream(&replay.state, &root, &releasing);
     let outside = exposure_cli::outside(store);
     let snapshot = replay.snapshot.clone();
     investigation_store::store::free_later(replay);
@@ -683,7 +683,7 @@ fn reclaim(store: &mut Store, global: &Global, artifacts: &[String]) -> Result<O
     let done = store.reclaim_blobs(&digests)?;
     let root = store.workspace().root().to_owned();
     let withdrawn: Vec<&ReferenceLoss> = losses.iter().collect();
-    let residual = downstream(store, &replay.state, &root, &withdrawn);
+    let residual = downstream(&replay.state, &root, &withdrawn);
     let outside = exposure_cli::outside(store);
 
     let groups = grouped(&done, |entry| held_view(case, entry));
@@ -797,14 +797,12 @@ fn held_view(case: Id, entry: &DigestObligations) -> Value {
 /// A derivative whose own availability is already withdrawn is no longer a
 /// readable copy and is left out.
 fn downstream(
-    store: &Store,
     state: &investigation_core::state::State,
     root: &Path,
     releasing: &[&ReferenceLoss],
 ) -> Vec<Value> {
     let mut copies = Vec::new();
     let mut files = BTreeMap::<PathBuf, (Area, &'static str)>::new();
-    let vault = exposure_cli::Vault::load(store);
     let hexes: BTreeSet<String> = releasing
         .iter()
         .filter_map(|loss| loss.digest.as_ref())
@@ -833,14 +831,6 @@ fn downstream(
                 "from": from,
                 "detail": "Recorded quote text copied from these bytes into the Observation, its journal event and the index. A withdrawal leaves it in place; see investigation docs exposure.",
             }));
-            for (path, area, _) in vault.of(observation.id) {
-                if root.join(&path).is_file() {
-                    files.insert(
-                        PathBuf::from(vault.shown(&path)),
-                        (area, "a rendered note that may show the quoted text"),
-                    );
-                }
-            }
         }
     }
     for (path, hex) in exposure::digest_named_files(root) {

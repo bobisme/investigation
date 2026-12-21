@@ -45,16 +45,8 @@ SECURITY_TERMS = (
 # Surfaces where a match blocks. Subcommand help is scanned and reported only.
 REQUIRED = ("default help", "published schemas", "fresh workspace")
 # A named tool that one line of one surface may name, with the plan text that allows it.
-ALLOWED_NAMED = {
-    "obsidian": {
-        "surface": "default help",
-        "line": r"^obsidian\s{2,}",
-        "reason": "The plan's command catalog (§9.1) names `obsidian setup` as an optional review "
-                  "integration that touches only named owned files, and §13.3 step 1 is "
-                  "`inv obsidian setup --vault PATH`. The subcommand is optional and acts only on a "
-                  "vault the user names, so it does not make the viewer a requirement (X3).",
-    },
-}
+# None since ADR 0043 removed the viewer settings subcommand, the one allowance.
+ALLOWED_NAMED = {}
 # A phrase whose words are not a security concept in the plan's sense, with the plan text.
 # Only the phrase is exempt: the same word anywhere else on the line still matches.
 ALLOWED_PHRASES = {
@@ -175,7 +167,7 @@ def self_test():
     """The allowances are as narrow as stated: the same words elsewhere still block."""
     _, compiled = patterns()
     cases = {
-        ("default help", "  obsidian       Preview viewer settings"): False,
+        ("default help", "  obsidian       Preview viewer settings"): True,
         ("default help", "  render  Write an Obsidian vault"): True,
         ("published schemas", "  obsidian       Preview viewer settings"): True,
         ("published schemas", "different completeness and security guarantees (§16.3)"): False,

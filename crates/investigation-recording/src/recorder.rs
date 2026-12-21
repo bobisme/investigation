@@ -52,7 +52,7 @@ pub trait Recorder {
     /// - Authorize, approve or start the producer's action. The producer decides
     ///   whether and how to execute, under its own policy.
     /// - Check that the producer is permitted to act, or verify its identity.
-    /// - Open a hypothesis, question or decision, or require a vault.
+    /// - Open a hypothesis, question or decision, or require a viewer.
     fn begin(&self, request: &BeginCapture) -> Result<BeginReceipt, RecordingError>;
 
     /// Accept one bounded lifecycle or collection fact at the next position.

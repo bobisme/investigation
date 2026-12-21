@@ -554,7 +554,6 @@ fn an_unknown_kind_is_refused_with_every_kind_listed_and_writes_nothing() {
         "analysis-report",
         "decision-record",
         "method-retrospective",
-        "review-vault",
         "workspace-archive",
         "producer-bundle",
     ] {

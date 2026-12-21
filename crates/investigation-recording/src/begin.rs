@@ -123,7 +123,7 @@ pub enum CaseTarget {
     },
     /// Create a minimal `record`-mode case in the same transaction as the Run.
     ///
-    /// The case has no question, hypothesis or decision, and needs no vault.
+    /// The case has no question, hypothesis or decision, and needs no viewer.
     NewRecordCase {
         /// Case title.
         title: String,

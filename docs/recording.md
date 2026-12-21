@@ -546,7 +546,7 @@ PRODUCER run    --workspace DIR --output-dir OUT --scenario NAME --producer NAME
 PRODUCER resume --workspace DIR --output-dir OUT --scenario NAME --producer NAME --external-run-id ID [--protocol VERSION]
 ```
 
-- The runner initializes `DIR` with `investigation init DIR --no-vault --import-root OUT` first. The adapter never creates or deletes workspaces.
+- The runner initializes `DIR` with `investigation init DIR --import-root OUT` first. The adapter never creates or deletes workspaces.
 - The runner sets `INVESTIGATION_BIN` to the `investigation` executable. A JSON-CLI adapter spawns it with an argument array and JSON on stdin, without a shell. A library adapter ignores it.
 - `OUT` is an empty directory outside `DIR` that the runner creates and keeps between `run` and `resume`. The adapter writes its output files there, so a resumed run attaches the same paths. It writes nowhere else, reads nothing else from the environment, and uses no network.
 - `--producer` and `--external-run-id` set the producer name and external run ID, so two adapters record identical identities. The begin `producer` object is exactly `{"name": NAME}`, with no `version` or `instance`.

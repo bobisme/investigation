@@ -32,12 +32,11 @@ Rust suite with an isolated network namespace, a clean environment, and a
 PATH containing the pinned toolchain and the native linker tools. Tests should
 use checked-in fixtures and temporary workspaces.
 
-`fixtures/vault-goldens/` holds the Scenario A, B, C and D workspaces and the
-vaults rendered from them. The vault tests read them and never write them. A
-change to generated vault bytes needs a `RENDERER_VERSION` bump and
-`python3 scripts/vault-goldens.py target/debug/investigation --write`;
-`--rebuild-workspaces` reruns the scenario proofs and replaces the workspaces
-too (`--only scenario-b` limits either flag to one scenario).
+`fixtures/scenarios/` holds the Scenario A, B, C and D workspaces. Tests read
+them and never write them. `python3 scripts/scenario-fixtures.py
+target/debug/investigation` reruns the scenario proofs and replaces the
+workspaces (`--only scenario-b` limits it to one scenario). Until ADR 0043 they
+lived in `fixtures/vault-goldens/` beside the vaults rendered from them.
 
 `investigation demo` replays these workspaces' journals: `build.rs` in
 `crates/investigation-cli` embeds them, and `src/demo.rs` submits each
@@ -92,7 +91,7 @@ Every other document is checked against the binary too (REL.02):
 - `every_document_names_only_what_the_binary_has` in
   `crates/investigation-cli/src/docs.rs` reads `README.md`, `AGENTS.md`,
   everything under `docs/` and `methods/`, and the READMEs of `examples/`,
-  `obsidian/`, `schemas/` and `scripts/`. Each `investigation ...` command in
+  `schemas/` and `scripts/`. Each `investigation ...` command in
   a code span or code block must parse against the live command tree, with
   its subcommands, flags and literal values, and each name shaped like an
   operation (`family.verb`, both halves used by the catalog) must be a
@@ -139,7 +138,7 @@ harness (`crates/investigation-bench`). It generates a 10,000-object /
 exhaustive small choice fixture through the store API, checks that grouped
 `next` output is complete against the generator's ground truth, and times
 warm `brief`, `next`, `gaps list` pages, `workspace retention preview` of one Artifact, a
-single-operation `record`, `workspace repair index` and `vault render` against the
+single-operation `record` and `workspace repair index` against the
 targets. The large fixture's profile also times the retention holder scan in
 process (`holder_scan`: `record_holders` and `Store::retention_obligations`),
 the work `workspace retention preview` and `workspace retention reclaim` do under the
@@ -165,7 +164,7 @@ itself as deterministic checks; agent-trial results come from
 job runs the script itself without a network. It takes about 40 seconds after a
 build (`--quick` skips the slow trial-task rehearsals and takes under 10).
 
-`just load-test DIR` runs the plan §12.5 vault load test (about 50,000 notes, with and without the viewer features, hours long, not part of `just check`). An ignored test, `cargo test -p investigation-cli --test cli vault_load_smoke:: -- --ignored`, checks the harness on a tiny workspace. See [vault-load.md](vault-load.md) for the method, observations and limits.
+The plan §12.5 vault load test (`just load-test`) was removed with the vault projection ([ADR 0043](adr/0043-remove-the-markdown-vault-projection.md)).
 
 The neutrality check reads the actual CLI help, published schemas, the
 `docs/agent/` pages, and `methods/general.toml` or files under

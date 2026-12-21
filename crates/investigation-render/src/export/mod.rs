@@ -319,17 +319,10 @@ pub const KINDS: &[KindSpec] = &[
         renderer: Some(&method_retrospective::MethodRetrospective),
     },
     KindSpec {
-        name: "review-vault",
-        product: Product::Review,
-        purpose: "Share an approved, browsable casebook.",
-        contains: "Curated notes, views, explicitly allowed attachments and an omitted-data manifest.",
-        renderer: Some(&review_vault::ReviewVault),
-    },
-    KindSpec {
         name: "workspace-archive",
         product: Product::Archive,
         purpose: "Recover canonical state in full.",
-        contains: "Journal, retained blobs, schemas, owner configuration and selected human notes, with an integrity manifest.",
+        contains: "Journal, retained blobs, schemas and owner configuration, with an integrity manifest.",
         renderer: Some(&archive::ArchiveRenderer),
     },
     KindSpec {

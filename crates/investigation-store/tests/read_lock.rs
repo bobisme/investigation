@@ -54,7 +54,7 @@ fn workspace() -> (tempfile::TempDir, PathBuf, Id) {
     investigation_store::store::set_lock_wait(Duration::from_millis(500));
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    let mut store = Store::open(Workspace::init(&root, false).unwrap());
+    let mut store = Store::open(Workspace::init(&root).unwrap());
     let create = command(
         "create",
         None,

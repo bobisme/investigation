@@ -10,7 +10,7 @@ use serde_json::json;
 fn restart_reclaims_only_expired_publication_temporaries() {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let state = root.join("state");
     let unpublished = state.join("tmp/create-tx-000000000001");
     fs::create_dir_all(unpublished.join("events")).unwrap();

@@ -916,7 +916,7 @@ pub(crate) fn account_lines(account: &Value) -> Vec<String> {
 /// The rivals of a Hypothesis in both directions (DF.03). A rivalry is
 /// recorded once, in `rival_refs` of the hypothesis that names the other,
 /// because an alias may name only an earlier operation; it counts both ways,
-/// as `assessment.add`, the blindspot checks and the vault count it. Each
+/// as `assessment.add`, the blindspot checks and the record notes count it. Each
 /// rival at its current revision in `replay`, in ID order, with the side
 /// that recorded the link. A rival this audience may not see is left out.
 pub(crate) fn rivals(replay: &CaseReplay, today: Option<&State>, record: &Record) -> Value {

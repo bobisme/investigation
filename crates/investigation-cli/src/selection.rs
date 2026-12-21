@@ -233,9 +233,9 @@ pub(crate) fn stamp_attribution(output: &mut crate::Output) {
     let value = &mut output.value;
     // The journal receipt: the response itself, or the one it embeds (a
     // capture's `commit`, a consultation's `consultation_receipt`). A write
-    // whose response has none (a bundle import, a vault note snapshot or
-    // reconcile) carries the attribution at its top level. A read that named
-    // an actor (a retention preview, a printed envelope) carries none.
+    // whose response has none (a bundle import) carries the attribution at
+    // its top level. A read that named an actor (a retention preview, a
+    // printed envelope) carries none.
     let receipt = if value.get("transaction_id").is_some() {
         value
     } else if let Some(nested) = ["commit", "receipt", "consultation_receipt"]
@@ -835,7 +835,7 @@ pub(crate) fn require_case_agreement(
 }
 
 /// A `--case` given to a command whose input already names its case (a
-/// capture handle, a vault path) must select that case: a mismatch is
+/// capture handle) must select that case: a mismatch is
 /// refused, never silently overridden. `owner` says what named the case.
 pub(crate) fn require_selected_case(
     store: &mut Store,

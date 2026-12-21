@@ -15,13 +15,9 @@ use investigation_core::{
     PROGRAM_NAME,
     wire::{ErrorCode, Failure},
 };
-use investigation_render::{
-    VaultRenderer,
-    migrate::{self, Applied, MigrationPlan, Stopped},
-    render_vault, working_policy,
-};
+use investigation_render::migrate::{self, Applied, MigrationPlan, Stopped};
 use investigation_store::{Store, migration::Registry, workspace::FORMAT_VERSION};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::Output;
 
@@ -37,7 +33,8 @@ marked as migrating, so writes are refused and check reports it, then each
 migration, a rebuilt index and check, and last the new format. A run stopped
 at any point is finished by the same command. archive restore BACKUP PATH
 reverses it exactly. Case journals, blobs, record and command IDs,
-investigation.toml and the human vault folders are never changed.
+investigation.toml and a vault/ folder left from the removed projection are never
+changed.
 
 This program has no migration yet: format 1 is current for every workspace
 made so far.
@@ -83,8 +80,7 @@ pub(crate) fn run(store: &mut Store, args: &Args) -> Result<Output, Failure> {
             format!("The migration was stopped at {step:?}."),
         ),
     })?;
-    let vault = render_after(store);
-    Ok(applied_output(store, &applied, vault))
+    Ok(applied_output(store, &applied))
 }
 
 fn argv(store: &Store, tail: &[&str]) -> Vec<String> {
@@ -156,21 +152,7 @@ fn plan_output(store: &Store, plan: &MigrationPlan) -> Output {
     Output::success("migration_planned", value, text)
 }
 
-/// Render the vault after a migration, like a restore: the projection is
-/// rebuilt, never migrated in place by hand.
-fn render_after(store: &mut Store) -> Value {
-    let vault = &store.workspace().config().vault_policy;
-    if !vault.enabled {
-        return json!({"rendered": false, "reason": "The vault is disabled in investigation.toml."});
-    }
-    let policy = working_policy(store.workspace());
-    match render_vault(store, &VaultRenderer, &policy, &mut |_| {}) {
-        Ok(report) => json!({"rendered": true, "generation": report.publish.generation.id()}),
-        Err(error) => json!({"rendered": false, "reason": error.to_string()}),
-    }
-}
-
-fn applied_output(store: &Store, applied: &Applied, vault: Value) -> Output {
+fn applied_output(store: &Store, applied: &Applied) -> Output {
     let backup = applied.backup.to_string_lossy().into_owned();
     let reverse = [
         PROGRAM_NAME,
@@ -203,7 +185,6 @@ fn applied_output(store: &Store, applied: &Applied, vault: Value) -> Output {
             "verified_blobs": applied.check.verified_blobs,
             "index": applied.check.index,
         },
-        "vault": vault,
         "reverse": {
             "argv": reverse,
             "note": "Restores the workspace as it was before the migration, byte for byte. Use it in place of this workspace, never beside it: they share a workspace ID.",

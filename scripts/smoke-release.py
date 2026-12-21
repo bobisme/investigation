@@ -193,7 +193,7 @@ def main():
 
         workspace = ["--workspace", "casework", "--actor", ACTOR]
         version = call(["version", "--format", "json"])
-        call(["init", "casework", "--no-vault", "--format", "json"])
+        call(["init", "casework", "--format", "json"])
         started = call([*workspace, "start", QUESTION, "--attach", "-", "--command-id", "first-source",
                         "--format", "json"], SOURCE_TEXT)
         case_id = next((item["id"] for item in started.get("created", []) if item["client_ref"] == "case"), None)

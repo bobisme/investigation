@@ -33,7 +33,7 @@ fn note(store: &mut Store, case: Id, id: Id) -> String {
 fn an_external_selector_reads_unavailable_until_an_attestation_is_labelled_attested() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("workspace");
-    Workspace::init(&root, true).unwrap();
+    Workspace::init(&root).unwrap();
     let config = root.join("investigation.toml");
     let contents = fs::read_to_string(&config).unwrap();
     fs::write(

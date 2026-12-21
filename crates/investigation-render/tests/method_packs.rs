@@ -14,7 +14,7 @@ const PACK: &str = "schema_version = \"inv.method-pack.v1\"\nid = \"field-notes\
 fn a_case_with_an_unavailable_pinned_pack_still_renders() {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let config = root.join("investigation.toml");
     let contents = fs::read_to_string(&config).unwrap();
     fs::write(
@@ -86,7 +86,7 @@ fn pack_fields_render_as_labeled_data_on_the_record_note() {
     const BENCH: &str = include_str!("../../../fixtures/method-packs/bench-notes.toml");
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let config = root.join("investigation.toml");
     let contents = fs::read_to_string(&config).unwrap();
     fs::write(

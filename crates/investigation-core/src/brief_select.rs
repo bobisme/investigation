@@ -1,6 +1,6 @@
 //! What `brief` selects from one case snapshot, and in which order. Pure.
 //!
-//! `brief`, the vault's case Overview and the `handoff` export each tell the
+//! `brief`, the case Overview and the `handoff` export each tell the
 //! bounded story of a case. They share these selections so that, for the
 //! same snapshot, they lead with the same outcome and list the same
 //! questions, evidence and inquiries in the same priority order. Each reader

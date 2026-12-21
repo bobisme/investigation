@@ -95,10 +95,10 @@ fn derived_indexes_answer_as_their_walks_on_every_scenario_fixture() {
     let temporary = tempfile::tempdir().unwrap();
     let mut reviews = 0;
     for name in [
-        "fixtures/vault-goldens/scenario-a/workspace",
-        "fixtures/vault-goldens/scenario-b/workspace",
-        "fixtures/vault-goldens/scenario-c/workspace",
-        "fixtures/vault-goldens/scenario-d/workspace",
+        "fixtures/scenarios/scenario-a",
+        "fixtures/scenarios/scenario-b",
+        "fixtures/scenarios/scenario-c",
+        "fixtures/scenarios/scenario-d",
     ] {
         let copy = temporary.path().join(name.replace('/', "-"));
         copy_tree(&repository().join(name), &copy);
@@ -114,9 +114,6 @@ fn derived_indexes_answer_as_their_walks_on_every_scenario_fixture() {
             "cache",
             "local",
             "exports",
-            "vault/Notes",
-            "vault/Boards",
-            "vault/Inbox",
         ] {
             fs::create_dir_all(copy.join(directory)).unwrap();
         }

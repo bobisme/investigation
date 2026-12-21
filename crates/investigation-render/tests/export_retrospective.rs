@@ -172,7 +172,7 @@ struct Fixture {
 fn fixture() -> Fixture {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let mut store = Store::open(Workspace::open(&root).unwrap());
     let case = create_case(&mut store, format!("{INTERNAL} case title"));
     let public_observation = observation(
@@ -606,7 +606,7 @@ fn the_same_snapshot_gives_byte_identical_files_and_manifest() {
 fn a_case_with_no_reusable_lesson_exports_that_statement_and_its_reason() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let mut store = Store::open(Workspace::open(&root).unwrap());
     let case = create_case(&mut store, format!("{PUBLIC} empty case"));
     clear(&mut store, "clear-case", case, case);
@@ -651,7 +651,7 @@ fn a_case_with_no_reusable_lesson_exports_that_statement_and_its_reason() {
 fn a_cited_decision_never_leaks_its_withheld_option_through_a_derived_title() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let mut store = Store::open(Workspace::open(&root).unwrap());
     let case = create_case(&mut store, format!("{PUBLIC} derived case"));
     clear(&mut store, "clear-case", case, case);

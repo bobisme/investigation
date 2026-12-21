@@ -1,7 +1,7 @@
-<!-- inv.exposure-guidance.v5 -->
+<!-- inv.exposure-guidance.v6 -->
 # A secret reached the workspace: diagnosis and manual remediation
 
-Read this when a secret (a password, token, key or personal data) reached a workspace: in event text such as an observation statement or quote, in a retained file, or in a vault note.
+Read this when a secret (a password, token, key or personal data) reached a workspace: in event text such as an observation statement or quote, in a retained file, or in an export or other file in the workspace.
 
 What this build can do and what it cannot:
 
@@ -14,22 +14,22 @@ Never call a withdrawal, retraction, redaction or classification change an erasu
 
 ## 1. Rotate the secret first
 
-Revoke or rotate the secret where it was issued, before anything else. Treat it as disclosed to everyone who could read the workspace, its backups, synced vault copies and exports. Nothing below makes the old value safe again.
+Revoke or rotate the secret where it was issued, before anything else. Treat it as disclosed to everyone who could read the workspace, its backups, synced copies and exports. Nothing below makes the old value safe again.
 
 ## 2. Contain
 
 1. Raise the classification of the exposed record, and of the Artifacts that hold the bytes, to `restricted`. Get the payload with `investigation schema classification.raise --format json` and submit it with `investigation record --input raise.json --format json`. A derivative is at least as strict as its inputs, and a raised case raises every record in it.
-2. Render the vault again: `investigation vault render --format json`. Generated notes of restricted records become stubs. Copies that viewers, sync clients or backups made earlier do not change.
-3. Stop syncing or sharing the workspace and its vault until the remediation is complete.
+2. Make any export you still share again from the raised records: an export for an audience below `restricted` withholds them. Exports, web viewers, sync clients and backups made earlier do not change.
+3. Stop syncing or sharing the workspace and its exports until the remediation is complete.
 
 Classification is handling policy for this tool's outputs, not access control: anyone who can read the directory can read the journal.
 
 ## 3. Diagnose
 
-- `investigation workspace exposure ID --format json` traces a record, case, transaction or command ID: the events that hold each revision, the retained bytes of a Source or Artifact and of everything derived from it, the index, blob verdicts and the record's vault notes with their conflict copies, the generated versions a render withheld from them and the edits `vault reconcile` set aside from them.
+- `investigation workspace exposure ID --format json` traces a record, case, transaction or command ID: the events that hold each revision, the retained bytes of a Source or Artifact and of everything derived from it, the index and blob verdicts.
 - `investigation workspace exposure --text-file ./exposed.txt --format json` reads every file in the workspace and lists each one that holds the text. Put the secret alone in a file, or pipe it with `--text-file -`; never pass it as an argument. One trailing line break is ignored. The text is also searched in the escaped forms the tool writes (JSON, Markdown, titles, YAML). Remove the file afterwards.
 - Give both for the fullest list. The command writes nothing and never prints the text.
-- In existing-vault mode the generated notes live in the managed prefix of your own vault. That prefix is searched and traced too; its locations have `root` `existing_vault` and a path relative to the vault, such as `Investigation/Cases/...`. Every other location has `root` `workspace`. Your files outside the prefix are never opened, so text you pasted into them is not found: search them with your own tools. `outside` names them.
+- A workspace made before the Markdown vault projection was removed may still hold its `vault/` folder, the `local/conflicts/` area and `local/render-manifest.json`. They are searched like every other file. Nothing writes, traces or cleans them any more. A configured existing vault outside the workspace is never opened. `outside` names it: search it with your own tools.
 - Retained bytes of restricted Artifacts are listed as not opened. Add `--include-restricted` to search them: `investigation workspace exposure --text-file - --include-restricted --format json`.
 
 Each location has an `evidence` value:
@@ -52,16 +52,14 @@ What each area is and what removing the text from it takes:
 | `staging` | recovery material | Treat it as canonical: finalizing the capture commits staged items to the journal, and `investigation workspace repair staging --format json` retires staging only after that. |
 | `index` | no | Delete `cache/index.sqlite` and its `-wal` and `-shm` files, then run `investigation workspace repair index --format json`. The rebuild puts back any text the journal still holds. |
 | `blob_verdict` | no | Delete the entry; the next read hashes the blob again. |
-| `vault_note` | no | Raise the classification and render again (step 2), or render after a restore or fork. |
-| `render_conflict` | no | A generated version a render withheld from a drifted note, under `local/conflicts/<generation>/`. It stays after the drift is reconciled. Once it is, `investigation vault clean-conflicts --area withheld --apply --format json` removes it while its bytes still hash to what the render manifest recorded; run it without `--apply` first to see the list. Otherwise remove it by hand. |
-| `reconcile_set_aside` | no | Observed bytes of a drifted note, such as an edit, that `vault reconcile` set aside on discard or propose-change, under `local/conflicts/discarded/` or `local/conflicts/proposed/`. `investigation vault clean-conflicts --apply --format json` removes them while their bytes still hash to the name of their folder; run it without `--apply` first to see the list. Otherwise remove them by hand. |
-| `vault_conflict_copy`, `vault`, `export`, `temporary` | no | Remove or edit the file by hand. A render never removes these. |
+| `vault`, `vault_temporary`, `render_conflict`, `reconcile_set_aside`, `render_manifest` | no | Left by the removed vault projection. Remove or edit the file by hand; a `Notes/`, `Boards/` or `Inbox/` file is yours, the rest was generated. |
+| `export`, `temporary` | no | Remove or edit the file by hand. |
 
 ## 4. Choose a remediation
 
 ### 4A. The text is only in disposable or human-owned files
 
-When no `journal_event`, `case_genesis`, `blob` or `staging` location holds it (for example, it was pasted into a human note in `Notes/`, or only an export or a conflict copy holds it): edit or remove those files by hand, remove the conflicts-area files with `investigation vault clean-conflicts --apply --format json` (the table says when it can), delete and rebuild the index as in the table, render the vault, and run the diagnosis again until it lists nothing. The journal is untouched, so no historical guarantee changes.
+When no `journal_event`, `case_genesis`, `blob` or `staging` location holds it (for example, only an export or a file left in `vault/` holds it): edit or remove those files by hand, delete and rebuild the index as in the table, and run the diagnosis again until it lists nothing. The journal is untouched, so no historical guarantee changes.
 
 ### 4B. Restore a pre-exposure copy and replay
 
@@ -83,7 +81,7 @@ Use this when no clean copy exists.
 
 ### Which historical replay guarantees change (4B and 4C)
 
-- Re-entered events have new sequence numbers, recording times and head hashes. Snapshots (sequence and head hash) quoted in earlier briefs, receipts, review packets, vault notes and exports no longer verify against the new workspace.
+- Re-entered events have new sequence numbers, recording times and head hashes. Snapshots (sequence and head hash) quoted in earlier briefs, receipts, review packets and exports no longer verify against the new workspace.
 - Historical reads (`investigation show ID --at 3`, snapshot-pinned reads) cover only the new history. The exposed history cannot be replayed from the new workspace.
 - `investigation receipt KEY` finds only commands re-entered under that key. Retrying an old command ID records anew.
 - Sanitized files have new digests. Observations and selectors that cited the old bytes must be recorded again against the new Artifacts, and quotes that held the secret change.
@@ -94,7 +92,7 @@ Use this when no clean copy exists.
 
 - Removing files with ordinary tools unlinks them. It does not guarantee that the bytes are gone: journaling and copy-on-write filesystems, snapshots, device remapping and backups keep copies. Do not report the old copy as erased.
 - Protection at that level comes from storage, not from this tool: OS disk encryption, or an established external encrypted archive for backups. This project provides no cryptosystem of its own.
-- Find the copies outside the workspace: backups, synced or shared vault folders, exports sent to others, other clones, the original files under the import roots, terminal scrollback, shell history and logs. Ask their holders to remove them, and rely on the rotation from step 1.
+- Find the copies outside the workspace: backups, synced or shared folders, exports sent to others, other clones, the original files under the import roots, terminal scrollback, shell history and logs. Ask their holders to remove them, and rely on the rotation from step 1.
 
 ## 6. Do not
 

@@ -143,7 +143,6 @@ fn no_export_source_reaches_the_network_a_process_or_a_model() {
         ("export/source.rs", include_str!("source.rs")),
         ("export/verify.rs", include_str!("verify.rs")),
         ("export/human_files.rs", include_str!("human_files.rs")),
-        ("human_files.rs", include_str!("../human_files.rs")),
         ("export/review_vault.rs", include_str!("review_vault.rs")),
         // `web/markdown.rs` is left out: it names the https scheme to decide
         // which authored links a report keeps, and opens nothing.
@@ -176,7 +175,6 @@ fn the_registry_lists_every_section_15_4_kind_once() {
             "analysis-report",
             "decision-record",
             "method-retrospective",
-            "review-vault",
             "workspace-archive",
             "producer-bundle",
             "web",
@@ -190,7 +188,6 @@ fn the_registry_lists_every_section_15_4_kind_once() {
             "analysis-report",
             "decision-record",
             "method-retrospective",
-            "review-vault",
             "workspace-archive",
             "producer-bundle",
             "web"

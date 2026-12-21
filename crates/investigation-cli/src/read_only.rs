@@ -277,57 +277,27 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
     ("option list", Effect::Read),
     ("decision list", Effect::Read),
     ("question list", Effect::Read),
-    // Writes the vault, its manifest and the conflicts area under local/.
-    ("vault render", Effect::Write),
-    ("vault status", Effect::Read),
-    ("vault conflicts", Effect::Read),
-    // Creates one new file under the vault's human-owned Boards/; never
-    // replaces a file and records nothing.
-    ("vault copy-map", Effect::Write),
-    // Retains a human file's bytes and records an annotation (two commits);
-    // the file itself is only read.
-    ("vault snapshot-note", Effect::Write),
-    // Reads the case and the live human files; writes nothing.
-    ("vault note-snapshots", Effect::Read),
     // Writes files into a new directory, inside exports/ or outside the
     // workspace; never changes canonical state.
     ("export", Effect::Write),
     // Reads an export directory; writes only a private restored copy below
     // --scratch, outside any workspace, and removes it.
     ("archive verify", Effect::Read),
-    // Publish a verified archive as a workspace at a new or empty PATH and
-    // render its vault; nothing is written outside PATH.
+    // Publish a verified archive as a workspace at a new or empty PATH;
+    // nothing is written outside PATH.
     ("archive restore", Effect::Write),
     ("archive fork", Effect::Write),
     // Removes stale archive pin records below local/pins; never a live pin.
     ("archive pins release", Effect::Write),
-    // Moves observed files into Notes/Reconciled/ or local/conflicts/,
-    // updates the manifest and renders; propose-change also records a
-    // change. --dry-run checks and prints only.
-    ("vault reconcile", Effect::WriteUnlessFlag(&["dry_run"])),
-    // Deletes generated vault files the manifest proves owned.
-    ("vault remove", Effect::WriteUnlessFlag(&["dry_run"])),
-    // Preview by default; --apply deletes set-aside bytes under
-    // local/conflicts/{discarded,proposed}/ that still hash to their names.
-    ("vault clean-conflicts", Effect::ReadUnlessFlag(&["apply"])),
-    // Ends a release in the render manifest and renders; the path must be
-    // empty, so no file of the person's is touched.
-    ("vault unrelease", Effect::WriteUnlessFlag(&["dry_run"])),
     // `doctor bundle` requires --preview and writes no archive.
     // Reads investigation.toml and local/actor.toml; never writes or prints a secret.
     ("workspace config list", Effect::Read),
     ("workspace config get", Effect::Read),
     ("workspace config path", Effect::Read),
-    // Rewrite investigation.toml for the one settable key.
-    ("workspace config set", Effect::Write),
-    ("workspace config unset", Effect::Write),
     ("workspace doctor", Effect::Read),
     ("workspace doctor bundle", Effect::Read),
     // Apply and remove change one file the user names outside any workspace,
     // like an export; --dry-run prints the diff and writes nothing.
-    // Preview by default; --apply changes named keys of one file in the
-    // vault's configuration folder, outside the workspace.
-    ("vault obsidian-setup", Effect::ReadUnlessFlag(&["apply"])),
     ("integration show", Effect::Read),
     ("integration inspect", Effect::Read),
     ("integration apply", Effect::WriteUnlessFlag(&["dry_run"])),

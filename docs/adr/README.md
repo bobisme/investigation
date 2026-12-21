@@ -5,22 +5,22 @@
 | [0001](0001-canonical-journal.md) | Canonical event encoding, hashes, and durable publication |
 | [0002](0002-chain-scope.md) | Per-case chains and workspace command identity |
 | [0003](0003-a-gate.md) | Paired pilot and iteration threshold |
-| [0004](0004-product-boundaries.md) | Executable name, material closure, and supported durability claims |
+| [0004](0004-product-boundaries.md) | Executable name, material closure, and supported durability claims (vault item superseded by ADR 0043) |
 | [0005](0005-milestone-a-qualification.md) | Alpha evidence, import, recovery, and qualification boundaries |
 | [0006](0006-a-gate-catalog-disposition.md) | Pilot outcome and record-type disposition |
 | [0007](0007-v1-schema-freeze.md) | Frozen public v1 contracts and compatibility (alpha replay withdrawn by ADR 0026) |
 | [0008](0008-method-pack-security.md) | Method pack security and policy inputs at promotion gates |
-| [0009](0009-incremental-vault-render.md) | Incremental vault render and the basis an unchanged note keeps |
+| [0009](0009-incremental-vault-render.md) | Superseded by ADR 0043. Incremental vault render and the basis an unchanged note keeps |
 | [0010](0010-verified-head-checkpoints.md) | Verified-head checkpoints for journal verification |
 | [0011](0011-case-scoped-verification.md) | Case-scoped verification: a command verifies the cases it reads; reads share the coordination lock and writers are preferred (bn-2vek) |
-| [0012](0012-batched-vault-durability.md) | Vault publication in durability batches, and unchanged files known by their status |
+| [0012](0012-batched-vault-durability.md) | Superseded by ADR 0043. Vault publication in durability batches, and unchanged files known by their status |
 | [0013](0013-archive-restore-and-fork.md) | Archive restore and fork: verified staging, marker-last publication, and fork identity |
 | [0014](0014-migration-framework.md) | Workspace format in the marker, ordered migrations with a verified backup, and historical fixtures (pre-release fixtures retired by ADR 0026) |
 | [0015](0015-index-durability.md) | Index durability: the fully synced rollback journal stays, a rebuild syncs once and never inherits an old journal |
 | [0016](0016-byte-canonical-journal-files.md) | Journal files are the exact bytes this program writes, and `repair journal` restores witnessed bytes |
 | [0017](0017-supporting-review-answers-open-objections.md) | A supporting validation review must cite each open objection on its subject, or the objection is resolved or withdrawn first (bn-4job) |
 | [0018](0018-review-refusals-name-the-read.md) | A `review.submit` refusal names the read that returns the review basis and withholds its values; promotion gates keep the §10.3 required set (bn-g2l6) |
-| [0019](0019-canvas-files-known-by-content.md) | A generated `.canvas` file is written in the viewer's layout and known by its parsed content, so a viewer's re-save is not drift (bn-24y4) |
+| [0019](0019-canvas-files-known-by-content.md) | Superseded by ADR 0043. A generated `.canvas` file is written in the viewer's layout and known by its parsed content, so a viewer's re-save is not drift (bn-24y4) |
 | [0020](0020-proposals-are-superseded-and-choices-made-eligible-first.md) | A proposed Decision is replaced by `decision.supersede` (a `defer` replacement withdraws the choice); a choice is made eligible before it is compared, and the accept refusal gives that order (bn-30vf; item 2 refined by ADR 0038) |
 | [0021](0021-dispositions-keep-judgments-current.md) | A hypothesis disposition keeps the judgments about it current (freshness rules 8), an answered close resolves or lists each open question, and a question resolution may share the closing batch (bn-2xmp); addendum: a rejected or retired hypothesis can be reopened, and a rejection resting on a retracted assessment needs review (freshness rules 12, slice-gaps.v6, bn-2bwy) |
 | [0022](0022-refusals-name-what-the-field-needs.md) | Refusals name the expected values or nested type, the dependent field and the accepted kinds, and one attempt reports every refusal in the optional `error.additional_errors` (bn-29t7) |
@@ -44,3 +44,4 @@
 | [0040](0040-a-bare-actor-and-its-agent-form-are-one-identity.md) | Accepted: for independence checks a bare actor `X` and `agent:X` are one identity and `human:X` is another; the proposer refusal, review and objection independence, pack and guardrail distinct-actor rules, finishing routes and `review queue` grouping use one core comparison; recorded events are never rewritten; no schema change (bn-3jrs) |
 | [0041](0041-a-sole-decider-accepts-its-own-decision-and-says-so.md) | Accepted: `decision accept DEC --self REASON` lets a decision's proposer accept it alone; the review is a same-session self-review with a marker caveat, every reader says "accepted by its proposer, no second actor", stricter pack or guardrail rules still refuse it, and the ADR 0039 refusal and `review queue` name the `--self` form (bn-2u79) |
 | [0042](0042-report-evidence-at-the-cited-revision.md) | Report evidence follows each cited revision under current disclosure rules. Compatibility tests for existing reports and conditional syntax pending the Flint comparison (bn-24fa). |
+| [0043](0043-remove-the-markdown-vault-projection.md) | Accepted: the Markdown vault projection is removed (`vault` commands, `export --kind review-vault`, viewer settings); `investigation web` and `export --kind web` are the human surface. Old workspaces, journals, `[vault_policy]` tables, `vault/` folders and archives keep working (bn-2ter) |

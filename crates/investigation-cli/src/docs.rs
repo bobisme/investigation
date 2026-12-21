@@ -21,16 +21,16 @@ use serde_json::{Value, json};
 use crate::Output;
 
 /// Version of the agent instructions (the `agents` snippet and the `skill`).
-pub(crate) const AGENT_INSTRUCTIONS_VERSION: &str = "inv.agent-instructions.v30";
+pub(crate) const AGENT_INSTRUCTIONS_VERSION: &str = "inv.agent-instructions.v31";
 
 /// Version of the producer onboarding page.
-pub(crate) const PRODUCER_ONBOARDING_VERSION: &str = "inv.producer-onboarding.v3";
+pub(crate) const PRODUCER_ONBOARDING_VERSION: &str = "inv.producer-onboarding.v4";
 
 /// Version of the consumer migration recipe.
 pub(crate) const MIGRATION_GUIDANCE_VERSION: &str = "inv.migration-guidance.v1";
 
 /// Version of the secret-exposure diagnosis and manual remediation page.
-pub(crate) const EXPOSURE_GUIDANCE_VERSION: &str = "inv.exposure-guidance.v5";
+pub(crate) const EXPOSURE_GUIDANCE_VERSION: &str = "inv.exposure-guidance.v6";
 
 pub(crate) const AFTER_HELP: &str = "\
 Prints one embedded page as Markdown; without PAGE, lists the pages.
@@ -594,6 +594,26 @@ mod tests {
             "exposure",
             "inv.exposure-guidance.v5",
             "sha256:bde927092215783c60c6c4f3ccd1a2200466ec994b5012b8dcab6958ebc7fc71",
+        ),
+        (
+            "agents",
+            "inv.agent-instructions.v31",
+            "sha256:0bdf527bc5e3db3bf6bc8004b7213b404d2b70c4d681db4c5af2eebf6f6edacc",
+        ),
+        (
+            "skill",
+            "inv.agent-instructions.v31",
+            "sha256:f64a428adacff430a082f1e50f370616bcd539e1230a35da2dd38733e4b5fb76",
+        ),
+        (
+            "producer",
+            "inv.producer-onboarding.v4",
+            "sha256:a0c28d61c6ef57da3f1ecba973c7fb03c5cf1d6a537cf3d137af3c47231d8c90",
+        ),
+        (
+            "exposure",
+            "inv.exposure-guidance.v6",
+            "sha256:b1efadea3eb823ef0b5f4a8ce97f2d736a44b3570e8b96d466fdcfb2e3254a67",
         ),
     ];
 

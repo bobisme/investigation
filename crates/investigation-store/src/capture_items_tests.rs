@@ -77,7 +77,7 @@ struct Fixture {
 fn fixture() -> Fixture {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    let mut store = Store::open(Workspace::init(&root, false).unwrap());
+    let mut store = Store::open(Workspace::init(&root).unwrap());
     let declared = store.declare_capture(&declaration()).unwrap();
     Fixture {
         _temporary: temporary,
@@ -387,7 +387,7 @@ pub(crate) fn memory_store() -> (Store<MemoryFs>, PathBuf) {
         std::process::id(),
         SERIAL.fetch_add(1, Ordering::Relaxed)
     ));
-    let workspace = Workspace::init_with_detector(&root, false, &LocalDetector).unwrap();
+    let workspace = Workspace::init_with_detector(&root, &LocalDetector).unwrap();
     let mut fake = MemoryFs::new();
     for dir in ["state", "state/cases", "state/tmp", "state/locks", "local"] {
         fake.create_dir(Path::new(dir)).unwrap();

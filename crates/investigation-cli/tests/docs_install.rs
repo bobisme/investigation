@@ -104,7 +104,7 @@ fn an_older_block_is_replaced_in_place_between_untouched_text() {
         &["docs", "agents", "--check", "AGENTS.md"],
         false,
     );
-    assert_eq!((code, out.trim()), (0, "AGENTS.md: v30, current"));
+    assert_eq!((code, out.trim()), (0, "AGENTS.md: v31, current"));
 }
 
 #[test]

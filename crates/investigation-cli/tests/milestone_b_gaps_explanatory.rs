@@ -9,9 +9,10 @@
 //!   `conclusion.request_review` and reported by `blindspots`; the same claim
 //!   resting on a separate valid observation from a completed Run passes.
 //! - X21: an inconclusive close stores its reopen condition, and `show`,
-//!   `brief` and the vault read it back. A blank one is refused; a missing one
-//!   is committed with a warning and shown as missing.
+//!   `brief` and the case Overview note read it back. A blank one is
+//!   refused; a missing one is committed with a warning and shown as missing.
 use std::{
+    collections::BTreeMap,
     fs,
     io::Write,
     path::{Path, PathBuf},
@@ -19,6 +20,8 @@ use std::{
 };
 
 use serde_json::{Value, json};
+
+use crate::support::fixtures;
 
 const ACTOR: &str = "agent:gaps";
 
@@ -95,37 +98,32 @@ impl Workspace {
         json!({"id":self.case,"revision":revision})
     }
 
-    /// Render the vault and return the note whose file name is `id`.
-    fn note(&self, id: &Value) -> String {
-        let id = id.as_str().unwrap();
-        let path = find(&self.root.join("vault"), &format!("{id}.md"))
-            .unwrap_or_else(|| panic!("no note for {id}"));
-        fs::read_to_string(path).unwrap()
+    /// The record notes the web export renders, planned now for the
+    /// default audience, by path.
+    fn notes(&self) -> BTreeMap<String, String> {
+        let (_, plan) = fixtures::plan(&self.root);
+        fixtures::files(&plan)
+            .into_iter()
+            .map(|(path, bytes)| (path, String::from_utf8(bytes).unwrap()))
+            .collect()
     }
 
-    fn render(&self) {
-        let rendered = run(&self.root, &["vault", "render"], None, 0);
-        assert_eq!(rendered["complete"], true, "{rendered}");
+    /// The note whose file name is `id`.
+    fn note(&self, id: &Value) -> String {
+        let id = id.as_str().unwrap();
+        let name = format!("/{id}.md");
+        self.notes()
+            .into_iter()
+            .find_map(|(path, text)| path.ends_with(&name).then_some(text))
+            .unwrap_or_else(|| panic!("no note for {id}"))
     }
 
     fn case_note(&self, name: &str) -> String {
         let case = self.case.as_str().unwrap();
-        fs::read_to_string(self.root.join(format!("vault/Cases/{case}/{name}"))).unwrap()
+        self.notes()
+            .remove(&format!("Cases/{case}/{name}"))
+            .unwrap_or_else(|| panic!("no note {name}"))
     }
-}
-
-fn find(directory: &Path, name: &str) -> Option<PathBuf> {
-    for entry in fs::read_dir(directory).ok()? {
-        let path = entry.unwrap().path();
-        if path.is_dir() {
-            if let Some(found) = find(&path, name) {
-                return Some(found);
-            }
-        } else if path.file_name().and_then(|file| file.to_str()) == Some(name) {
-            return Some(path);
-        }
-    }
-    None
 }
 
 fn new_case(root: &Path, mode: &str, title: &str) -> Workspace {
@@ -282,9 +280,8 @@ fn x11_claimed_source_times_are_kept_as_claims_and_never_order_or_attest() {
     assert_eq!(observed["timestamp"]["value"], late, "{shown}");
     assert_eq!(observed["clock_quality"], "attested");
 
-    // The vault labels every such time a claim and keeps chronology at
+    // The record notes label every such time a claim and keeps chronology at
     // journal order.
-    workspace.render();
     for (run_id, started, clock) in [
         (&late_run, late, "attested"),
         (&early_run, early, "synchronized"),
@@ -344,7 +341,7 @@ fn x11_claimed_source_times_are_kept_as_claims_and_never_order_or_attest() {
 /// A case with one retained replay log, one question and a hypothesis that
 /// rests on nothing being seen.
 fn absence_case(root: &Path) -> (Workspace, Value, Value) {
-    run(root, &["init", ".", "--no-vault"], None, 0);
+    run(root, &["init", "."], None, 0);
     let config = root.join("investigation.toml");
     fs::write(
         &config,
@@ -604,7 +601,8 @@ fn x21_an_inconclusive_close_keeps_a_readable_reopen_condition() {
         );
     }
 
-    // A precise condition is stored and read back by show, brief and vault.
+    // A precise condition is stored and read back by show, brief and the
+    // Overview note.
     let condition = "A stall reproduces under the tracing build with lock waits logged";
     let closed = close(
         &mut workspace,
@@ -633,7 +631,6 @@ fn x21_an_inconclusive_close_keeps_a_readable_reopen_condition() {
         0,
     );
     assert!(compact.to_string().contains(condition), "{compact}");
-    workspace.render();
     let overview = workspace.case_note("Overview.md");
     let closure = section(&overview, "Closure").unwrap_or_else(|| panic!("{overview}"));
     assert!(closure.contains("- Outcome: `inconclusive`"), "{closure}");
@@ -647,17 +644,16 @@ fn x21_an_inconclusive_close_keeps_a_readable_reopen_condition() {
     );
     assert!(closure.contains("- Retrospective: waived: "), "{closure}");
 
-    // Reopening clears the closure; the vault drops the section.
+    // Reopening clears the closure; the Overview drops the section.
     let reopened = workspace.case_ref();
     workspace.submit(
         json!([{"op":"case.reopen","payload":{"reason":"A tracing build is now available."}}]),
         json!([reopened]),
         0,
     );
-    workspace.render();
     assert!(section(&workspace.case_note("Overview.md"), "Closure").is_none());
 
-    // Without a condition the close is recorded, flagged, and the vault says
+    // Without a condition the close is recorded, flagged, and the Overview says
     // it is missing.
     let closed = close(&mut workspace, json!({}), 0);
     let flagged = warnings(&closed);
@@ -671,7 +667,6 @@ fn x21_an_inconclusive_close_keeps_a_readable_reopen_condition() {
         workspace.show(&workspace.case.clone())["record"]["body"]["closure"]["reopen_condition"]
             .is_null()
     );
-    workspace.render();
     let overview = workspace.case_note("Overview.md");
     let closure = section(&overview, "Closure").unwrap_or_else(|| panic!("{overview}"));
     assert!(

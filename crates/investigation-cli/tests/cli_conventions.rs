@@ -99,8 +99,8 @@ fn a_refused_argument_points_at_the_help_of_the_subcommand_it_was_given_to() {
             vec!["workspace", "doctor"],
         ),
         (
-            vec!["--workspace", "vault", "vault", "render", "--bogus"],
-            vec!["vault", "render"],
+            vec!["--workspace", "export", "export", "--bogus"],
+            vec!["export"],
         ),
         (
             vec!["--case=case_0", "workspace", "repair", "staging", "--bogus"],
@@ -459,7 +459,6 @@ fn prose_in_the_command_position_is_answered_with_the_first_steps() {
             "./casework",
             "--actor",
             "agent:investigator",
-            "--no-vault",
             "--import-root",
             ".",
             "--format",

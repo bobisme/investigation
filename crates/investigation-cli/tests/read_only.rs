@@ -108,15 +108,7 @@ fn checkout_reads_allow_absence_only_and_writes_keep_strict_layout() {
     );
     assert_eq!(exit, 0, "{receipt}");
     let case_id = receipt["created"][0]["id"].as_str().unwrap();
-    for path in [
-        "state/events",
-        "state/blobs/sha256",
-        "state/blobs",
-        "vault/Notes",
-        "vault/Boards",
-        "vault/Inbox",
-        "vault",
-    ] {
+    for path in ["state/events", "state/blobs/sha256", "state/blobs"] {
         fs::remove_dir(root.join(path)).unwrap();
     }
     let before = snapshot(root);

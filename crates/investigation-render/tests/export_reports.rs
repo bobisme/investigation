@@ -1,7 +1,7 @@
 //! The `case-report` and `analysis-report` exports (W11.04).
 //!
 //! - Scenarios A, C and D: the checked-in workspaces under
-//!   `fixtures/vault-goldens/`, copied to a temporary folder and exported for
+//!   `fixtures/scenarios/`, copied to a temporary folder and exported for
 //!   every audience. Their records are `internal`, so restricted and internal
 //!   exports are complete and public withholds every record.
 //! - A small causal case built through real operations, in the shape of
@@ -84,7 +84,7 @@ const PARTS: &[&str] = &[
 // ------------------------------------------------------------- Scenarios
 
 /// Directories a workspace must have; git keeps no empty directory.
-const REQUIRED: [&str; 13] = [
+const REQUIRED: [&str; 10] = [
     "state/cases",
     "state/events",
     "state/blobs/sha256",
@@ -95,9 +95,6 @@ const REQUIRED: [&str; 13] = [
     "cache",
     "local",
     "exports",
-    "vault/Notes",
-    "vault/Boards",
-    "vault/Inbox",
 ];
 
 fn copy(from: &Path, to: &Path, reverse: bool) {
@@ -123,9 +120,8 @@ fn copy(from: &Path, to: &Path, reverse: bool) {
 /// A copy of one checked-in scenario workspace, opened.
 fn scenario(name: &str, target: &Path, reverse: bool) -> Store {
     let source = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/vault-goldens")
-        .join(name)
-        .join("workspace");
+        .join("../../fixtures/scenarios")
+        .join(name);
     copy(&source, target, reverse);
     for directory in REQUIRED {
         fs::create_dir_all(target.join(directory)).unwrap();
@@ -1125,7 +1121,7 @@ struct Causal {
 fn causal() -> Causal {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("workspace");
-    Workspace::init(&root, true).unwrap();
+    Workspace::init(&root).unwrap();
     let config = root.join("investigation.toml");
     let contents = fs::read_to_string(&config).unwrap();
     fs::write(

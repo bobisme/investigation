@@ -1,10 +1,9 @@
 //! The checked-in Scenario A, B, C and D workspaces under
-//! `fixtures/vault-goldens/` and the golden vaults rendered from them.
+//! `fixtures/scenarios/`.
 //!
 //! Tests only read the fixtures: they copy a workspace into a temporary
-//! folder before opening it, and never write a golden.
-//! `scripts/vault-goldens.py` regenerates both, and only with an explicit
-//! flag.
+//! folder before opening it. `scripts/scenario-fixtures.py` rebuilds them
+//! from the scenario proofs.
 #![allow(dead_code)]
 
 use std::{
@@ -13,13 +12,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use investigation_render::{RenderPlan, VerifiedSnapshot, layout, render, working_policy};
+use investigation_render::{RenderPlan, VerifiedSnapshot, ViewPolicy, render};
 use investigation_store::{Store, Workspace};
 
 pub const SCENARIOS: [&str; 4] = ["scenario-a", "scenario-b", "scenario-c", "scenario-d"];
 
 /// Directories a workspace must have; git keeps no empty directory.
-const REQUIRED: [&str; 13] = [
+const REQUIRED: [&str; 10] = [
     "state/cases",
     "state/events",
     "state/blobs/sha256",
@@ -30,12 +29,7 @@ const REQUIRED: [&str; 13] = [
     "cache",
     "local",
     "exports",
-    "vault/Notes",
-    "vault/Boards",
-    "vault/Inbox",
 ];
-
-pub const REGENERATE: &str = "python3 scripts/vault-goldens.py target/debug/investigation --write";
 
 pub fn repository() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -44,8 +38,8 @@ pub fn repository() -> &'static Path {
         .unwrap()
 }
 
-fn golden_root(scenario: &str) -> PathBuf {
-    repository().join("fixtures/vault-goldens").join(scenario)
+fn fixture_root(scenario: &str) -> PathBuf {
+    repository().join("fixtures/scenarios").join(scenario)
 }
 
 /// Copy one fixture workspace to `target`, creating entries in sorted order,
@@ -71,7 +65,7 @@ pub fn workspace(scenario: &str, target: &Path, reverse: bool) -> PathBuf {
             }
         }
     }
-    copy(&golden_root(scenario).join("workspace"), target, reverse);
+    copy(&fixture_root(scenario), target, reverse);
     let mut required = REQUIRED;
     if reverse {
         required.reverse();
@@ -86,51 +80,14 @@ pub fn open(workspace: &Path) -> Store {
     Store::open(Workspace::open(workspace).unwrap())
 }
 
-/// The verified snapshot of a workspace and its vault plan under the
-/// workspace's working view policy, the one `vault render` uses (Scenarios
-/// A and C state a supported viewer release, so their vaults carry native
-/// Bases and case maps; Scenario D states none and stays the baseline).
+/// The verified snapshot of a workspace and its record-note plan for the
+/// default (`internal`) audience, the notes the web export renders.
 pub fn plan(workspace: &Path) -> (VerifiedSnapshot, RenderPlan) {
     let mut store = open(workspace);
-    let policy = working_policy(store.workspace());
+    let policy = ViewPolicy::default();
     let snapshot = VerifiedSnapshot::read(&mut store).unwrap();
     let plan = render(&snapshot, &policy).unwrap();
     (snapshot, plan)
-}
-
-/// Every generated file under a vault folder by vault-relative path: the
-/// human-owned folders and hidden folders hold no generated file.
-pub fn owned(vault: &Path) -> BTreeMap<String, Vec<u8>> {
-    fn walk(root: &Path, at: &Path, found: &mut BTreeMap<String, Vec<u8>>) {
-        for entry in fs::read_dir(at).unwrap() {
-            let path = entry.unwrap().path();
-            let relative = path
-                .strip_prefix(root)
-                .unwrap()
-                .to_str()
-                .unwrap()
-                .to_owned();
-            if at == root {
-                let name = relative.as_str();
-                if layout::is_human_root(name) || name.starts_with('.') {
-                    continue;
-                }
-            }
-            if path.is_dir() {
-                walk(root, &path, found);
-            } else {
-                found.insert(relative, fs::read(&path).unwrap());
-            }
-        }
-    }
-    let mut found = BTreeMap::new();
-    walk(vault, vault, &mut found);
-    found
-}
-
-/// The checked-in golden vault of one scenario.
-pub fn golden(scenario: &str) -> BTreeMap<String, Vec<u8>> {
-    owned(&golden_root(scenario).join("vault"))
 }
 
 /// A plan's files by path.
@@ -141,7 +98,7 @@ pub fn files(plan: &RenderPlan) -> BTreeMap<String, Vec<u8>> {
         .collect()
 }
 
-/// Paths whose bytes differ between two vaults, or that only one has.
+/// Paths whose bytes differ between two file maps, or that only one has.
 pub fn differences(
     expected: &BTreeMap<String, Vec<u8>>,
     found: &BTreeMap<String, Vec<u8>>,

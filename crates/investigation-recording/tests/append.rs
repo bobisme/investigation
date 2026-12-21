@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 fn workspace() -> (tempfile::TempDir, PathBuf) {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     (temporary, root)
 }
 

@@ -2,7 +2,7 @@
 //!
 //! - X18: intermittent failures recorded as k of n before and after a change
 //!   keep their counts, evidence kind and changed variables, and are shown in
-//!   `show` and the vault's Measurements view. A causal Conclusion that rests
+//!   `show` and the Measurements view note. A causal Conclusion that rests
 //!   only on the observational count stays `candidate`.
 //! - X27: a percentile combined from pooled raw samples or merged histograms
 //!   carries no averaged-percentile flag; one averaged across runs does.
@@ -16,6 +16,8 @@ use std::{
 };
 
 use serde_json::{Value, json};
+
+use crate::support::fixtures;
 
 const AVERAGED: &str = "measurement.quantiles_combined_across_runs";
 const LOAD_MODEL: &str = "measurement.compared_load_model_differs";
@@ -58,14 +60,9 @@ struct Workspace {
 }
 
 impl Workspace {
-    fn new(vault: bool, mode: &str) -> Self {
+    fn new(mode: &str) -> Self {
         let root = tempfile::tempdir().unwrap();
-        let init: &[&str] = if vault {
-            &["init", ".", "--json"]
-        } else {
-            &["init", ".", "--no-vault", "--json"]
-        };
-        run(root.path(), init, None, 0);
+        run(root.path(), &["init", ".", "--json"], None, 0);
         let mut workspace = Self {
             root,
             case: Value::Null,
@@ -247,7 +244,7 @@ fn k_of_n(
 #[test]
 fn x18_k_of_n_before_and_after_a_change_is_preserved_shown_and_observational_support_stays_candidate()
  {
-    let mut workspace = Workspace::new(true, "explain");
+    let mut workspace = Workspace::new("explain");
     let config = workspace.path().join("investigation.toml");
     let text = std::fs::read_to_string(&config).unwrap();
     assert!(text.contains("import_roots = []"), "{text}");
@@ -306,19 +303,12 @@ fn x18_k_of_n_before_and_after_a_change_is_preserved_shown_and_observational_sup
         assert_eq!(shown["measurement_validity"]["state"], "valid");
     }
 
-    // The vault's Measurements view shows k, n and the changed variable per row.
-    run(
-        workspace.path(),
-        &["--case", workspace.case(), "vault", "render", "--json"],
-        None,
-        0,
-    );
-    let view = std::fs::read_to_string(
-        workspace
-            .path()
-            .join("vault/Cases")
-            .join(workspace.case())
-            .join("Views/Measurements.md"),
+    // The Measurements view note shows k, n and the changed variable per row.
+    let (_, plan) = fixtures::plan(workspace.path());
+    let view = String::from_utf8(
+        fixtures::files(&plan)
+            .remove(&format!("Cases/{}/Views/Measurements.md", workspace.case()))
+            .unwrap(),
     )
     .unwrap();
     let row = |id: &Value| {
@@ -413,7 +403,7 @@ fn x18_k_of_n_before_and_after_a_change_is_preserved_shown_and_observational_sup
 
 #[test]
 fn x27_pooled_samples_and_merged_histograms_pass_while_averaged_run_percentiles_are_flagged() {
-    let mut workspace = Workspace::new(false, "explain");
+    let mut workspace = Workspace::new("explain");
     let p99 = |combination: &str| {
         // 3,000 samples clear the 2,995 order-statistic bound for any level up
         // to p99.9, so only the combination rule can fire.
@@ -559,7 +549,7 @@ fn x27_pooled_samples_and_merged_histograms_pass_while_averaged_run_percentiles_
 
 #[test]
 fn x30_percentiles_under_different_load_models_are_not_silently_compared() {
-    let mut workspace = Workspace::new(false, "explain");
+    let mut workspace = Workspace::new("explain");
     let p99 = |load_loop: Option<&str>| {
         let mut fields = json!({
             "statistic": known(json!({"kind": "quantile", "quantile": "0.99"})),

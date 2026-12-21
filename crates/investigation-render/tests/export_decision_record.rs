@@ -173,7 +173,7 @@ fn eligible(store: &mut Store, key: &str, case: Id, option: Id) {
 fn fixture(hold: Hold) -> Fixture {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let mut store = Store::open(Workspace::open(&root).unwrap());
     let s = &mut store;
     let input = json!({

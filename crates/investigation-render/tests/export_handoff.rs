@@ -173,7 +173,7 @@ struct Fixture {
 fn fixture() -> Fixture {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let mut store = Store::open(Workspace::open(&root).unwrap());
     let store_ref = &mut store;
     let input = json!({

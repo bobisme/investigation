@@ -1652,7 +1652,7 @@ fn baseline() -> &'static Value {
     BASELINE.get_or_init(|| {
         let (walk, outcome) = walk("baseline");
         assert_eq!(walk.expected["variant"], "baseline");
-        // `scripts/vault-goldens.py --rebuild-workspaces` sets this to keep
+        // `scripts/scenario-fixtures.py` sets this to keep
         // the finished workspace as the Scenario D vault fixture.
         if let Some(keep) = std::env::var_os("INVESTIGATION_KEEP_SCENARIO_D") {
             copy_tree(&walk.root, Path::new(&keep));

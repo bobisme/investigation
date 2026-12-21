@@ -24,7 +24,7 @@ impl Fixture {
     fn new() -> Self {
         let temporary = tempfile::tempdir().unwrap();
         let root = temporary.path().join("workspace");
-        Workspace::init(&root, false).unwrap();
+        Workspace::init(&root).unwrap();
         Self {
             _temporary: temporary,
             root,

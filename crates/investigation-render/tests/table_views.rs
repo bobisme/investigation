@@ -21,7 +21,7 @@ fn submit(store: &mut Store, key: &str, case_id: Option<Id>, operation: Value) -
 }
 
 fn case(directory: &std::path::Path) -> (Store, Id) {
-    let workspace = Workspace::init(&directory.join("workspace"), true).unwrap();
+    let workspace = Workspace::init(&directory.join("workspace")).unwrap();
     let mut store = Store::open(workspace);
     let receipt = submit(
         &mut store,

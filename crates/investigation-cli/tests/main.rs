@@ -14,8 +14,6 @@ mod support {
     pub mod pause;
     pub mod restore;
     pub mod tutorial;
-    #[path = "../../../investigation-render/tests/support/vault.rs"]
-    pub mod vault;
 }
 
 mod acceptance_measures;
@@ -83,7 +81,6 @@ mod export;
 mod export_decision_record;
 mod export_handoff;
 mod export_leaks;
-mod export_review_vault;
 mod exposure;
 mod finish_batch;
 mod finish_freshness;
@@ -126,14 +123,10 @@ mod multi_case_reads;
 mod next_finishing_commands;
 mod next_rank;
 mod note_on_case;
-mod note_snapshot;
 mod noun_commands;
 mod objection_rounds;
 mod objections;
 mod observation_revises;
-mod obsidian_docs;
-mod obsidian_setup;
-mod obsidian_ui_adapter;
 mod pack_extensions;
 mod pack_policy;
 mod parallel_reads;
@@ -182,15 +175,6 @@ mod trial_tasks;
 mod trial_tasks_8_10;
 mod unequal_discount;
 mod unknown_fields;
-mod vault_commands;
-mod vault_copy_map;
-mod vault_existing;
-mod vault_fixtures;
-mod vault_load_smoke;
-mod vault_map;
-mod vault_reconcile;
-mod vault_scenarios;
-mod vault_views;
 mod verification_artifact_reads;
 mod walkthroughs;
 mod web;

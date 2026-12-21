@@ -1,4 +1,4 @@
-<!-- inv.producer-onboarding.v3 -->
+<!-- inv.producer-onboarding.v4 -->
 # Record a program run (producer onboarding)
 
 Read this if you write a program that runs something and want its run recorded. You need no investigation method, case or hypothesis. You send JSON to the `investigation` command and read JSON back. The protocol is `inv.capture.v1`. Any language works; use an argument array, never a shell string. The complete contract is in the repository file `docs/recording.md`. This page is enough to build a working producer.
@@ -7,7 +7,7 @@ The recorder stores what you report. It never starts, stops, reruns or authorize
 
 ## 0. Prepare
 
-1. Create a workspace once: `investigation init ./cases --no-vault`.
+1. Create a workspace once: `investigation init ./cases`.
 2. Name the directory that holds your output files an import root: `investigation init ./cases --import-root ./out`. Attached files must lie beneath an import root, or they are recorded as missing.
 3. Pick a stable `producer` name (ASCII letters, digits, `.`, `_`, `-`; start with a letter or digit; no `:` or `/`) and an `external_run_id`. The pair identifies one logical attempt and gets one Run. Derive both from your own state.
 4. Learn the machine contract: `investigation schema capture --format json` lists the protocol versions, operation names, limits and the schema name of each request. `investigation schema --list --format json` lists every schema name.

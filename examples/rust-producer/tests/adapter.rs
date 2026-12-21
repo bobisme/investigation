@@ -27,7 +27,7 @@ fn fixture() -> Fixture {
     let output = temporary.path().join("out");
     fs::create_dir(&output).unwrap();
     let root = fs::canonicalize(&output).unwrap();
-    investigation_store::Workspace::init_with_import_roots(&workspace, false, &[root]).unwrap();
+    investigation_store::Workspace::init_with_import_roots(&workspace, &[root]).unwrap();
     Fixture {
         _temporary: temporary,
         workspace,

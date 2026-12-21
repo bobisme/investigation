@@ -12,8 +12,8 @@
 //! passed. A source below it is withdrawn (explanatory) or the criterion's
 //! threshold changes (evaluative). The synopsis stays in history, is marked
 //! stale, and no default read presents it as the current answer: brief at
-//! every level and in text, the delta, show, search, and the vault Overview
-//! synopsis ladder. Full-depth reads, `explain` and `evidence read` of the
+//! every level and in text, the delta, show, search, and the case
+//! Overview's synopsis ladder (the record note the web export shows). Full-depth reads, `explain` and `evidence read` of the
 //! cited bytes show the change.
 //!
 //! Inputs are the committed fixtures under
@@ -32,6 +32,8 @@ use std::{
     process::{Command, Stdio},
 };
 
+use investigation_render::{VerifiedSnapshot, ViewPolicy, layout, render};
+use investigation_store::{Store, Workspace};
 use serde_json::{Value, json};
 
 use crate::support::acceptance;
@@ -93,7 +95,7 @@ struct Drill {
 
 impl Drill {
     /// A new workspace whose import root holds the fixture's files.
-    fn new(name: &str, vault: bool) -> Self {
+    fn new(name: &str) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let parent = dir.path().to_owned();
         let empty_path = parent.join("empty-path");
@@ -113,10 +115,7 @@ impl Drill {
             _dir: dir,
         };
         let root = drill.root.to_str().unwrap().to_owned();
-        let mut args = vec!["init", &root, "--import-root", parent.to_str().unwrap()];
-        if !vault {
-            args.push("--no-vault");
-        }
+        let args = vec!["init", &root, "--import-root", parent.to_str().unwrap()];
         drill.call_in(&parent, &args, None, 0);
         drill
     }
@@ -273,16 +272,14 @@ impl Drill {
         }
     }
 
-    fn vault_overview(&self) -> String {
-        let render = self.json(&["vault", "render"]);
-        assert_eq!(render["ok"], true, "{render}");
-        fs::read_to_string(
-            self.root
-                .join("vault/Cases")
-                .join(&self.case)
-                .join("Overview.md"),
-        )
-        .unwrap()
+    /// The case's Overview note, as the record-note planner the web export
+    /// renders plans it for the default audience.
+    fn overview(&self) -> String {
+        let mut store = Store::open(Workspace::open(&self.root).unwrap());
+        let snapshot = VerifiedSnapshot::read(&mut store).unwrap();
+        let plan = render(&snapshot, &ViewPolicy::default()).unwrap();
+        let path = layout::case_overview(self.case.parse().unwrap()).unwrap();
+        String::from_utf8(plan.entry(path.as_str()).unwrap().content().to_vec()).unwrap()
     }
 }
 
@@ -355,10 +352,10 @@ type Planned<'a> = (&'a str, Vec<Value>, Vec<Value>, Vec<&'a str>);
 
 /// The explanatory fixture: a week of export batches, a log after a change,
 /// three questions, rival hypotheses and five conclusions.
-fn explanatory(vault: bool) -> Built {
+fn explanatory() -> Built {
     const NAME: &str = "drills-1-2-explanatory";
     let expected = expected(NAME);
-    let mut drill = Drill::new(NAME, vault);
+    let mut drill = Drill::new(NAME);
     drill.create_case("Nightly export stalls", "explain");
     let week = drill.retain("source.txt", "Export log, week of 1 November");
     let after = drill.retain("update.txt", "Export log after the lock_timeout change");
@@ -560,12 +557,12 @@ fn explanatory(vault: bool) -> Built {
 /// The evaluative fixture: three queue options against one hard and three
 /// soft criteria, a proposed decision and one conclusion. One hard cell is
 /// left uncompared although its measurement is recorded.
-fn evaluative(vault: bool) -> Built {
+fn evaluative() -> Built {
     const NAME: &str = "drills-1-2-evaluative";
     const OPTIONS: [&str; 3] = ["database queue", "managed queue", "dedicated broker"];
     const UNITS: [&str; 4] = ["seconds", "milliseconds", "USD/month", "engineer-weeks"];
     let expected = expected(NAME);
-    let mut drill = Drill::new(NAME, vault);
+    let mut drill = Drill::new(NAME);
     drill.create_case("Queue choice", "evaluate");
     let trials = drill.retain("source.txt", "Synthetic queue trials");
     let text = fs::read_to_string(drill.root.parent().unwrap().join("source.txt")).unwrap();
@@ -1026,13 +1023,13 @@ fn cold_start(built: &mut Built, variant: &str) -> Bytes {
 
 #[test]
 fn drill_1_title_only_cold_start_explanatory() {
-    let mut built = explanatory(false);
+    let mut built = explanatory();
     cold_start(&mut built, "explanatory");
 }
 
 #[test]
 fn drill_1_title_only_cold_start_evaluative() {
-    let mut built = evaluative(false);
+    let mut built = evaluative();
     cold_start(&mut built, "evaluative");
 }
 
@@ -1278,7 +1275,7 @@ fn stale_synopsis(mut built: Built, variant: &str, change: Change) {
     let before = drill.show(&subject, "summary").0;
     assert_eq!(before["authored_synopsis"]["state"], "current", "{variant}");
     assert_eq!(before["authored_synopsis"]["latest"]["text"], stale_text);
-    let overview = drill.vault_overview();
+    let overview = drill.overview();
     assert!(
         overview.contains("- Summary: `summary_current`: the authored synopsis [["),
         "{variant}\n{overview}"
@@ -1525,8 +1522,8 @@ fn stale_synopsis(mut built: Built, variant: &str, change: Change) {
     let result = hit(&found, &stale);
     assert_eq!(result["synopsis_binding"]["state"], "stale", "{variant}");
 
-    // ---- the vault Overview synopsis ladder falls back and says why
-    let overview = drill.vault_overview();
+    // ---- the Overview synopsis ladder falls back and says why
+    let overview = drill.overview();
     let answer = overview
         .split("\n## Answer and caveat\n")
         .nth(1)
@@ -1556,10 +1553,10 @@ fn stale_synopsis(mut built: Built, variant: &str, change: Change) {
 
 #[test]
 fn drill_2_stale_synopsis_after_a_source_withdrawal_explanatory() {
-    stale_synopsis(explanatory(true), "explanatory", Change::WithdrawSource);
+    stale_synopsis(explanatory(), "explanatory", Change::WithdrawSource);
 }
 
 #[test]
 fn drill_2_stale_synopsis_after_a_threshold_change_evaluative() {
-    stale_synopsis(evaluative(true), "evaluative", Change::Threshold("100"));
+    stale_synopsis(evaluative(), "evaluative", Change::Threshold("100"));
 }

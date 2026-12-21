@@ -39,7 +39,6 @@ mod handoff;
 mod help_lint;
 mod help_teach;
 mod inherited_trust;
-mod init_existing;
 mod integration;
 mod journal_repair;
 mod layout_repair;
@@ -49,7 +48,6 @@ mod logging;
 mod migrate;
 mod next;
 mod noun_list;
-mod obsidian_setup;
 mod onboard;
 mod question_targeting;
 mod quote_hint;
@@ -75,13 +73,6 @@ mod source_text;
 mod synopsis;
 mod tldr;
 mod unretained;
-mod vault;
-mod vault_clean;
-mod vault_copy_map;
-mod vault_note_snapshot;
-mod vault_reconcile;
-mod vault_remove;
-mod vault_unrelease;
 mod view_text;
 mod views;
 mod web;
@@ -220,10 +211,7 @@ pub(crate) const GROUPS: &[(&str, &[&str])] = &[
         ],
     ),
     ("Methods", &["method"]),
-    (
-        "Workspace",
-        &["workspace", "archive", "vault", "integration"],
-    ),
+    ("Workspace", &["workspace", "archive", "integration"]),
 ];
 
 /// The width the short root help's command index wraps at.
@@ -462,7 +450,7 @@ enum Format {
 enum Commands {
     /// Create a workspace beside your files.
     #[command(
-        after_help = "Examples:\n  investigation init ./casework --actor agent:investigator --no-vault --import-root .\n  investigation init ./casework --existing-vault ~/Notes --managed-prefix Investigation\n--actor records ACTOR in local/actor.toml as this machine's actor for writes in the workspace that name no actor. --actor on a write and AGENT take precedence; each write's receipt names its actor and source, and warns when AGENT overrode this one.\n--existing-vault renders the casebook into one folder (--managed-prefix, default Investigation) of a vault you already have instead of the workspace's vault/; nothing outside that folder is written or read. On an existing workspace it writes the same setting. To change the prefix: vault remove, then init --existing-vault VAULT --managed-prefix NEW, then vault render; your notes in the old folder stay where they are."
+        after_help = "Examples:\n  investigation init ./casework --actor agent:investigator --import-root .\n--actor records ACTOR in local/actor.toml as this machine's actor for writes in the workspace that name no actor. --actor on a write and AGENT take precedence; each write's receipt names its actor and source, and warns when AGENT overrode this one."
     )]
     Init {
         /// New or empty directory for the workspace, or an existing workspace; --workspace PATH also works.
@@ -472,16 +460,14 @@ enum Commands {
         /// Create the workspace even though PATH lies inside another workspace.
         #[arg(long)]
         nested: bool,
-        /// Skip creation of the optional Markdown vault.
-        #[arg(long, conflicts_with = "existing_vault")]
+        /// Accepted and ignored: no workspace has a Markdown vault any more (ADR 0043).
+        #[arg(long, hide = true)]
         no_vault: bool,
-        /// Render into one folder of this existing vault instead of the workspace's vault/
-        /// (absolute or relative folder outside the workspace; nothing outside the folder is touched).
-        #[arg(long, value_name = "VAULT")]
+        /// Refused: the vault projection was removed (ADR 0043).
+        #[arg(long, value_name = "VAULT", hide = true)]
         existing_vault: Option<PathBuf>,
-        /// The folder of --existing-vault the renderer manages: one to four nested folder
-        /// names, such as Investigation or Projects/Investigation [default: Investigation].
-        #[arg(long, value_name = "FOLDER", requires = "existing_vault")]
+        /// Refused: the vault projection was removed (ADR 0043).
+        #[arg(long, value_name = "FOLDER", hide = true)]
         managed_prefix: Option<String>,
         /// Let the workspace retain copies of files beneath DIR (read-only; repeatable).
         /// On an existing workspace PATH, adds DIR to its import roots.
@@ -525,7 +511,7 @@ enum Commands {
     },
     /// Open a case on a question, with its first file.
     #[command(
-        after_help = "Examples:\n  investigation start 'Why did requests time out?' --attach ./results.log --actor agent:investigator\n  investigation --workspace ./casework --actor agent:investigator start 'Why did requests time out?' --attach ./results.log --dry-run\nWith no workspace (none encloses the working directory, or --workspace names a missing or\nempty directory), start creates one: ./casework or the --workspace PATH, with the working\ndirectory as its import root, no vault, and --actor recorded as this machine's actor.\nOtherwise FILE must lie beneath an import root of the workspace; use - to read the attachment\nfrom stdin. Without --actor or AGENT, the case is attributed to the actor init --actor recorded\non this machine. start prints the case and source IDs, the file's numbered lines when it is\nshort text, and the batch form to record with."
+        after_help = "Examples:\n  investigation start 'Why did requests time out?' --attach ./results.log --actor agent:investigator\n  investigation --workspace ./casework --actor agent:investigator start 'Why did requests time out?' --attach ./results.log --dry-run\nWith no workspace (none encloses the working directory, or --workspace names a missing or\nempty directory), start creates one: ./casework or the --workspace PATH, with the working\ndirectory as its import root, and --actor recorded as this machine's actor.\nOtherwise FILE must lie beneath an import root of the workspace; use - to read the attachment\nfrom stdin. Without --actor or AGENT, the case is attributed to the actor init --actor recorded\non this machine. start prints the case and source IDs, the file's numbered lines when it is\nshort text, and the batch form to record with."
     )]
     Start {
         /// The question the case investigates.
@@ -636,9 +622,6 @@ enum Commands {
     /// Workspace care: check, repair, migrate, config, doctor, retention, exposure.
     #[command(subcommand)]
     Workspace(WorkspaceCommand),
-    /// Publish and maintain the Markdown vault.
-    #[command(subcommand, after_help = vault::AFTER_HELP)]
-    Vault(VaultTop),
     /// Write a report or handoff bundle of one case.
     #[command(after_help = export::after_help())]
     Export(export::Args),
@@ -742,16 +725,6 @@ enum WorkspaceCommand {
     /// Find where exposed text lives in this workspace; removes nothing.
     #[command(after_help = exposure::AFTER_HELP)]
     Exposure(exposure::Args),
-}
-
-/// `vault`: the vault's own commands, and the viewer setup of a vault you name.
-#[derive(Subcommand)]
-enum VaultTop {
-    #[command(flatten)]
-    Vault(vault::VaultCommand),
-    /// Show, and with --apply write, named Obsidian viewer settings in a vault you name.
-    #[command(name = "obsidian-setup", after_help = obsidian_setup::SETUP_HELP)]
-    ObsidianSetup(obsidian_setup::SetupArgs),
 }
 
 const CASE_LIST_HELP: &str = "\
@@ -987,21 +960,21 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
         Commands::Schema(args) => schema::describe(args, &global),
         Commands::Init {
             path,
-            no_vault,
+            no_vault: _,
             existing_vault,
             managed_prefix,
             import_roots,
             nested,
-        } => init(
-            path.as_deref(),
-            !no_vault,
-            &import_roots,
-            nested,
-            existing_vault
-                .as_deref()
-                .map(|vault| (vault, managed_prefix.as_deref())),
-            &global,
-        ),
+        } => {
+            if let Some(flag) = existing_vault
+                .as_ref()
+                .map(|_| "--existing-vault")
+                .or(managed_prefix.as_ref().map(|_| "--managed-prefix"))
+            {
+                return Err(vault_removed(flag));
+            }
+            init(path.as_deref(), &import_roots, nested, &global)
+        }
         Commands::Demo(args) => demo::run(args),
         Commands::Discover(args) => discover::run(&global, args),
         Commands::Onboard => onboard::run(&global),
@@ -1014,9 +987,6 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
         }
         Commands::Integration(command) => integration::run(command),
         Commands::Archive(command) => archive::run(command, &global),
-        Commands::Vault(VaultTop::ObsidianSetup(args)) => {
-            obsidian_setup::run(obsidian_setup::ObsidianCommand::Setup(args))
-        }
         Commands::Web(args) => web::run(&global, args),
         Commands::Version => Ok(version_output(format!(
             "{PROGRAM_NAME} {}",
@@ -1153,7 +1123,6 @@ fn dispatch_open(store: &mut Store, global: &Global, command: Commands) -> Resul
                 Commands::Workspace(WorkspaceCommand::Retention(command)) => {
                     retention::run(store, global, command)
                 }
-                Commands::Vault(VaultTop::Vault(command)) => vault::run(store, global, command),
                 Commands::Export(args) => export::run(store, global, args),
                 Commands::Workspace(WorkspaceCommand::Migrate(args)) => migrate::run(store, &args),
                 Commands::Workspace(WorkspaceCommand::Repair(RepairCommand::Staging {
@@ -1182,7 +1151,6 @@ fn dispatch_open(store: &mut Store, global: &Global, command: Commands) -> Resul
                 | Commands::Workspace(WorkspaceCommand::Repair(RepairCommand::Layout(_)))
                 | Commands::Integration(_)
                 | Commands::Archive(_)
-                | Commands::Vault(VaultTop::ObsidianSetup(_))
                 | Commands::Web(_)
                 | Commands::Version => {
                     unreachable!("workspace-independent command")
@@ -1720,21 +1688,30 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
     Ok(Output::new(view, text))
 }
 
+/// The refusal of a flag that configured the Markdown vault, which was
+/// removed (ADR 0043): said plainly, so a script that passes it learns why
+/// instead of meeting an unknown argument.
+fn vault_removed(flag: &str) -> Failure {
+    Failure::new(
+        ErrorCode::InvalidInput,
+        format!(
+            "{flag} is no longer supported: the Markdown vault projection was removed. \
+             Read cases with {PROGRAM_NAME} web, or write a report with {PROGRAM_NAME} export."
+        ),
+    )
+    .at(flag)
+}
+
 fn init(
     path: Option<&Path>,
-    vault: bool,
     import_roots: &[PathBuf],
     nested: bool,
-    existing: Option<(&Path, Option<&str>)>,
     global: &Global,
 ) -> Result<Output, Failure> {
     let (path, flag) = first_use::init_destination(path, global.workspace.as_deref())?;
     if let Some(failure) = first_use::nested_init_refusal(path).filter(|_| !nested) {
         return Err(failure.at(flag.unwrap_or("PATH")));
     }
-    let existing = existing
-        .map(|(vault, prefix)| init_existing::check(vault, prefix, path))
-        .transpose()?;
     let import_roots = import_roots
         .iter()
         .map(|root| {
@@ -1760,45 +1737,35 @@ fn init(
         })
         .collect::<Result<Vec<_>, _>>()?;
     let mut added = Vec::new();
-    let mut setting_changed = None;
-    let setting = existing
-        .as_ref()
-        .map(|setting| (setting.vault.clone(), setting.prefix.clone()));
-    let (workspace, result) =
-        match Workspace::init_with_settings(path, vault, &import_roots, setting) {
-            Ok(workspace) => (workspace, "initialized"),
-            Err(error @ WorkspaceError::WorkspaceAlreadyExists(_)) => {
-                if path.join("investigation.toml").is_file() {
-                    let mut workspace = Workspace::open(path).map_err(workspace_failure)?;
-                    selection::refuse_unwritable(&workspace)?;
-                    if let Some(setting) = &existing {
-                        setting_changed = Some(init_existing::apply(&mut workspace, setting)?);
-                    }
-                    added = workspace
-                        .add_import_roots(&import_roots)
-                        .map_err(|error| workspace_failure(error).at("--import-root"))?;
-                    let result = if setting_changed == Some(true) {
-                        "existing_vault_set"
-                    } else if added.is_empty() {
-                        "already_initialized"
-                    } else {
-                        "import_roots_added"
-                    };
-                    (workspace, result)
+    let (workspace, result) = match Workspace::init_with_import_roots(path, &import_roots) {
+        Ok(workspace) => (workspace, "initialized"),
+        Err(error @ WorkspaceError::WorkspaceAlreadyExists(_)) => {
+            if path.join("investigation.toml").is_file() {
+                let mut workspace = Workspace::open(path).map_err(workspace_failure)?;
+                selection::refuse_unwritable(&workspace)?;
+                added = workspace
+                    .add_import_roots(&import_roots)
+                    .map_err(|error| workspace_failure(error).at("--import-root"))?;
+                let result = if added.is_empty() {
+                    "already_initialized"
                 } else {
-                    return Err(first_use::nonempty_init_repair(
-                        workspace_failure(error),
-                        path,
-                        flag,
-                        import_roots.is_empty(),
-                    ));
-                }
+                    "import_roots_added"
+                };
+                (workspace, result)
+            } else {
+                return Err(first_use::nonempty_init_repair(
+                    workspace_failure(error),
+                    path,
+                    flag,
+                    import_roots.is_empty(),
+                ));
             }
-            Err(error @ WorkspaceError::InvalidImportRoot(_)) => {
-                return Err(workspace_failure(error).at("--import-root"));
-            }
-            Err(error) => return Err(workspace_failure(error)),
-        };
+        }
+        Err(error @ WorkspaceError::InvalidImportRoot(_)) => {
+            return Err(workspace_failure(error).at("--import-root"));
+        }
+        Err(error) => return Err(workspace_failure(error)),
+    };
     let actor_setting = match &global.actor {
         Some(actor) => {
             let previous = workspace
@@ -1812,25 +1779,13 @@ fn init(
         Some((actor, _)) => Some(actor.clone()),
         None => workspace.local_actor().map_err(workspace_failure)?,
     };
-    let vault = workspace.config().vault_policy.uses_workspace_vault();
     let path = workspace.root().to_string_lossy();
     let configured_roots = &workspace.config().import_roots;
     let start = first_use::start_step(&path, local_actor.as_ref());
     let mut text = format!(
-        "{}  {result}  {path}\nstate/  canonical\ncache/  disposable\nlocal/  machine-local\n{}",
+        "{}  {result}  {path}\nstate/  canonical\ncache/  disposable\nlocal/  machine-local\n",
         workspace.id(),
-        if vault {
-            "vault/  optional projection\n"
-        } else {
-            ""
-        },
     );
-    let projection = existing
-        .as_ref()
-        .map(|setting| init_existing::describe(setting, setting_changed));
-    if let Some((_, line)) = &projection {
-        text.push_str(line);
-    }
     for root in configured_roots {
         let state = if added.contains(root) { "  added" } else { "" };
         text.push_str(&format!("import root  {}{state}\n", root.display()));
@@ -1853,7 +1808,6 @@ fn init(
             "canonical": "state/",
             "disposable": "cache/",
             "machine_local": "local/",
-            "projection": vault.then_some("vault/"),
         },
         "import_roots": configured_roots,
         "added_import_roots": added,
@@ -1861,9 +1815,6 @@ fn init(
     });
     if let Some((actor, previous)) = &actor_setting {
         value["actor_setting"] = first_use::actor_setting_value(actor, previous.as_ref());
-    }
-    if let Some((projection, _)) = projection {
-        value["projection"] = projection;
     }
     Ok(Output::success(result, value, text))
 }

@@ -57,8 +57,6 @@ pub enum Area {
     Index,
     BlobVerdict,
     Cache,
-    VaultNote,
-    VaultConflictCopy,
     VaultTemporary,
     Vault,
     RenderConflict,
@@ -84,8 +82,6 @@ impl Area {
             Self::Index => "index",
             Self::BlobVerdict => "blob_verdict",
             Self::Cache => "cache",
-            Self::VaultNote => "vault_note",
-            Self::VaultConflictCopy => "vault_conflict_copy",
             Self::VaultTemporary => "vault_temporary",
             Self::Vault => "vault",
             Self::RenderConflict => "render_conflict",
@@ -144,25 +140,21 @@ impl Area {
                 "Disposable cache entry named by a blob digest; it holds the digest and file identity, not the bytes. Deleting it only costs a hash."
             }
             Self::Cache => "Disposable cache; deleting it only costs recomputation.",
-            Self::VaultNote => {
-                "Generated note. A render after classification.raise replaces it with a restricted stub; copies a viewer, sync client or backup made are not replaced."
-            }
-            Self::VaultConflictCopy => {
-                "A sync client's conflict copy beside a generated note. A render never removes or rewrites it."
-            }
             Self::VaultTemporary => {
-                "Hidden render temporary left by an interrupted render; the next render sweeps it when its bytes are proven generated."
+                "Hidden temporary an interrupted render of the removed vault projection left (ADR 0043). Nothing reads or removes it any more; remove it by hand."
             }
             Self::Vault => {
-                "A vault file the renderer does not own, such as a human note; edit or remove it by hand."
+                "A file under vault/, the folder the removed Markdown vault projection wrote (ADR 0043): a generated note or a person's own. Nothing reads, rewrites or removes it any more; edit or remove it by hand."
             }
             Self::RenderConflict => {
-                "A generated version withheld because the vault file had drifted. A render never removes it, and it stays after the drift is reconciled. Once it is, vault clean-conflicts --area withheld --apply removes it while its bytes still hash to what the render manifest recorded; otherwise remove it by hand."
+                "A generated note version the removed vault projection withheld from a drifted vault file (ADR 0043). Nothing removes it any more; remove it by hand."
             }
             Self::ReconcileSetAside => {
-                "A vault file's observed bytes, such as an edit, that vault reconcile set aside on discard or propose-change. A render never removes it. vault clean-conflicts --apply removes it while its bytes still hash to its folder name; otherwise remove it by hand."
+                "A vault file's observed bytes that the removed vault projection set aside on reconcile (ADR 0043). Nothing removes it any more; remove it by hand."
             }
-            Self::RenderManifest => "Render record of paths and hashes; it holds no note text.",
+            Self::RenderManifest => {
+                "Render record of the removed vault projection (ADR 0043): paths and hashes, no note text. Nothing reads it any more."
+            }
             Self::SessionReads => "Machine-local record of evidence reads for a session label.",
             Self::Local => "Machine-local file, not canonical.",
             Self::Export => {
@@ -174,9 +166,9 @@ impl Area {
     }
 }
 
-/// The area of `relative`, a path below the workspace root. Vault notes are
-/// reported as [`Area::Vault`] unless they are hidden render temporaries; the
-/// caller refines them with the render record.
+/// The area of `relative`, a path below the workspace root. Files under a
+/// `vault/` left by the removed projection are [`Area::Vault`] unless they
+/// are hidden render temporaries.
 pub fn area(relative: &Path) -> Area {
     let parts: Vec<&str> = relative
         .components()

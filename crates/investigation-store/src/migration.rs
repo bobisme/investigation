@@ -10,14 +10,13 @@
 //!
 //! **What a migration may change.** Only the areas it declares in
 //! [`Migration::touches`]: the disposable `cache/`, the machine-local
-//! `local/`, the generated vault notes and their render record, and
-//! non-journal layout under `state/`. The orchestrator alone writes the
+//! `local/` and non-journal layout under `state/`. The orchestrator alone writes the
 //! marker's `format` section.
 //!
 //! **What a migration never changes.** A case genesis or event file, a
 //! retained blob, any record, transaction or command ID, the owner
-//! configuration `investigation.toml`, the human vault folders (Notes,
-//! Boards, Inbox), `exports/`, or anything under an import root. The
+//! configuration `investigation.toml`, a `vault/` folder left by the removed
+//! vault projection (ADR 0043), `exports/`, or anything under an import root. The
 //! journal is canonical and append-only: a migration that needed to change
 //! committed bytes would instead be a new journal format written to a new
 //! workspace with an ID mapping, keeping the original archive (plan §10.7),
@@ -86,9 +85,6 @@ pub enum Area {
     Cache,
     /// `local/`: machine-local bookkeeping such as the render record.
     Local,
-    /// The generated vault notes and their render record, by a render; the
-    /// human folders are never written.
-    GeneratedVault,
     /// Non-journal layout under `state/`, such as `state/checkpoints` and
     /// `state/tmp`; never a case journal, a blob or the marker.
     StateLayout,
@@ -99,7 +95,6 @@ impl Area {
         match self {
             Self::Cache => "cache",
             Self::Local => "local",
-            Self::GeneratedVault => "generated_vault",
             Self::StateLayout => "state_layout",
         }
     }
@@ -109,9 +104,6 @@ impl Area {
         match self {
             Self::Cache => "cache/: the disposable index, kept journal heads and blob verdicts",
             Self::Local => "local/: machine-local bookkeeping",
-            Self::GeneratedVault => {
-                "generated vault notes and their render record; never Notes, Boards or Inbox"
-            }
             Self::StateLayout => {
                 "non-journal layout under state/; never a case journal, a blob or the marker"
             }
@@ -125,7 +117,7 @@ pub const NEVER_CHANGED: [&str; 7] = [
     "retained blobs under state/blobs",
     "record, transaction and command IDs, and so every receipt",
     "investigation.toml, the owner configuration",
-    "the human vault folders Notes, Boards and Inbox",
+    "vault/, the folder the removed Markdown vault projection wrote, with any notes in it",
     "exports/ and every import root",
     "the workspace ID",
 ];

@@ -52,7 +52,8 @@ struct AnnotationInput {
     advice_feedback: Option<AdviceFeedbackInput>,
     /// The person-owned vault file whose exact bytes the artifact content
     /// captured (a note snapshot). Only with artifact content and role
-    /// `note`. `investigation vault snapshot-note` writes it.
+    /// `note`. The removed `vault snapshot-note` command wrote it; it stays
+    /// accepted so recorded snapshots replay (ADR 0043).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     human_file: Option<HumanFileInput>,
 }

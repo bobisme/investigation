@@ -373,7 +373,6 @@ fn short_and_long_help_are_identical() {
         &["review", "packet"],
         &["workspace", "check"],
         &["workspace", "repair", "journal"],
-        &["vault", "obsidian-setup"],
         &["method", "show"],
         &["docs"],
     ] {

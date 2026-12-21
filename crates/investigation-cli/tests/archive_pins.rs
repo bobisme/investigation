@@ -42,7 +42,7 @@ fn run(cwd: &Path, args: &[&str]) -> (i32, Value) {
 /// A workspace with one case retaining one file.
 fn workspace(root: &Path) -> PathBuf {
     let workspace = root.join("workspace");
-    Workspace::init(&workspace, false).unwrap();
+    Workspace::init(&workspace).unwrap();
     let config = workspace.join("investigation.toml");
     let contents = fs::read_to_string(&config).unwrap();
     fs::write(

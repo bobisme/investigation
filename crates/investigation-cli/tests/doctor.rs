@@ -24,17 +24,14 @@ struct Casework {
 }
 
 impl Casework {
-    fn new(vault: bool) -> Self {
+    fn new() -> Self {
         let directory = tempfile::tempdir().unwrap();
         fs::write(directory.path().join("results.log"), EVIDENCE).unwrap();
         let root = directory.path().join("casework");
         let casework = Self { directory, root };
         let parent = casework.directory.path().to_str().unwrap().to_owned();
         let root = casework.root.to_str().unwrap().to_owned();
-        let mut args = vec!["init", &root, "--import-root", &parent];
-        if !vault {
-            args.push("--no-vault");
-        }
+        let args = vec!["init", &root, "--import-root", &parent];
         casework.run_in(casework.directory.path(), &args, 0);
         casework
     }
@@ -120,9 +117,8 @@ fn codes(report: &Value) -> Vec<&str> {
 
 #[test]
 fn a_healthy_workspace_is_one_json_object_with_no_findings() {
-    let casework = Casework::new(true);
+    let casework = Casework::new();
     casework.start();
-    casework.run(&["vault", "render"]);
     let report = casework.run(&["workspace", "doctor"]);
     assert_eq!(report["result"], "doctor");
     assert_eq!(report["ok"], true);
@@ -135,11 +131,10 @@ fn a_healthy_workspace_is_one_json_object_with_no_findings() {
     assert_eq!(report["workspace"]["index"], "current");
     assert_eq!(report["workspace"]["lock"], "free");
     assert_eq!(report["workspace"]["unsettled_capture_handles"], 0);
-    assert_eq!(report["workspace"]["vault"]["freshness"], "current");
+    assert!(report["workspace"].get("vault").is_none(), "{report:#}");
     assert_eq!(report["filesystem"]["subject"], "workspace");
     assert_ne!(report["filesystem"]["support"], "refused");
     assert_eq!(report["versions"]["program"], "investigation");
-    assert!(report["versions"]["vault_renderer"].is_string());
     assert!(report["versions"]["freshness_rules"].is_number());
     assert!(
         report["capabilities"]["capture"]["protocols"]
@@ -164,17 +159,18 @@ fn a_healthy_workspace_is_one_json_object_with_no_findings() {
     );
     assert!(text.starts_with("doctor  healthy"), "{text}");
 
-    // Without a vault the vault section is disabled and still healthy.
-    let plain = Casework::new(false);
-    plain.start();
-    let report = plain.run(&["workspace", "doctor"]);
+    // A vault/ folder the removed projection left (ADR 0043) is no
+    // finding: the workspace stays healthy and the folder is not reported.
+    fs::create_dir_all(casework.root.join("vault/Notes")).unwrap();
+    fs::write(casework.root.join("vault/Notes/mine.md"), "# Mine\n").unwrap();
+    let report = casework.run(&["workspace", "doctor"]);
     assert_eq!(report["healthy"], true, "{report:#}");
-    assert_eq!(report["workspace"]["vault"]["enabled"], false);
+    assert!(casework.root.join("vault/Notes/mine.md").is_file());
 }
 
 #[test]
 fn a_stale_index_is_a_specific_finding_whose_repair_restores_health() {
-    let casework = Casework::new(false);
+    let casework = Casework::new();
     casework.start();
     fs::remove_file(casework.root.join("cache/index.sqlite")).unwrap();
     let report = casework.run(&["workspace", "doctor"]);
@@ -214,7 +210,7 @@ fn a_stale_index_is_a_specific_finding_whose_repair_restores_health() {
 
 #[test]
 fn outside_a_workspace_doctor_still_reports_the_build_and_names_a_next_step() {
-    let casework = Casework::new(false);
+    let casework = Casework::new();
     let elsewhere = tempfile::tempdir().unwrap();
     let report = casework.run_in(elsewhere.path(), &["workspace", "doctor"], 0);
     assert_eq!(codes(&report), ["WORKSPACE_NOT_FOUND"]);
@@ -240,9 +236,9 @@ fn outside_a_workspace_doctor_still_reports_the_build_and_names_a_next_step() {
 
 #[test]
 fn the_bundle_preview_holds_no_evidence_content_and_no_local_path() {
-    let casework = Casework::new(true);
+    let casework = Casework::new();
     casework.start();
-    // Findings whose text could carry paths: a stale index and vault.
+    // Findings whose text could carry paths: a stale index.
     fs::remove_file(casework.root.join("cache/index.sqlite")).unwrap();
     let before = casework.files();
     let json = casework.stdout_in(
@@ -322,7 +318,7 @@ fn the_bundle_preview_holds_no_evidence_content_and_no_local_path() {
 
 #[test]
 fn doctor_writes_nothing_and_runs_in_read_only_mode() {
-    let casework = Casework::new(true);
+    let casework = Casework::new();
     casework.start();
     let before = casework.files();
     let report = casework.run(&["--read-only", "workspace", "doctor"]);
@@ -334,71 +330,4 @@ fn doctor_writes_nothing_and_runs_in_read_only_mode() {
     // --preview is required: this build writes no archive.
     let refused = casework.run_in(&casework.root, &["workspace", "doctor", "bundle"], 2);
     assert_eq!(refused["error"]["code"], "INVALID_INPUT");
-}
-
-/// W12.07: `--viewer-release` reports the bundled compatibility profile's
-/// resolution of a stated release, the integration gate's doctor-style
-/// record. Without the flag the report has no viewer section.
-#[test]
-fn a_stated_viewer_release_is_resolved_against_the_bundled_profile() {
-    let casework = Casework::new(false);
-    assert!(
-        casework
-            .run(&["workspace", "doctor"])
-            .get("viewer")
-            .is_none()
-    );
-
-    let inside = casework.run(&["workspace", "doctor", "--viewer-release", "1.15.0"]);
-    let viewer = &inside["viewer"];
-    assert_eq!(viewer["stated_release"], "1.15.0");
-    assert_eq!(viewer["resolved_release"], "1.15.0");
-    assert_eq!(viewer["level"], "optional");
-    let allowed: Vec<&str> = viewer["allowed"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|id| id.as_str().unwrap())
-        .collect();
-    for id in [
-        "base.file",
-        "base.filters",
-        "canvas.file",
-        "canvas.labeled_edges",
-    ] {
-        assert!(allowed.contains(&id), "{id}: {allowed:?}");
-    }
-    assert_eq!(viewer["withheld"], serde_json::json!([]));
-    assert_eq!(viewer["profile"]["supported_range"]["max"], "1.15.1");
-
-    for outside in ["1.12.6", "9.0.0", "not a release"] {
-        let report = casework.run(&["workspace", "doctor", "--viewer-release", outside]);
-        let viewer = &report["viewer"];
-        assert_eq!(viewer["level"], "baseline", "{outside}");
-        assert!(viewer["resolved_release"].is_null(), "{outside}");
-        assert_eq!(viewer["allowed"], serde_json::json!([]), "{outside}");
-        assert!(
-            viewer["withheld"]
-                .as_array()
-                .unwrap()
-                .contains(&"base.file".into()),
-            "{outside}"
-        );
-    }
-    let text = casework.stdout_in(
-        &casework.root,
-        &[
-            "workspace",
-            "doctor",
-            "--viewer-release",
-            "1.15.0",
-            "--format",
-            "text",
-        ],
-        0,
-    );
-    assert!(
-        text.contains("\nviewer release  1.15.0  optional"),
-        "{text}"
-    );
 }

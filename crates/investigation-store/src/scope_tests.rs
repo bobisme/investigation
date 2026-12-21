@@ -35,7 +35,7 @@ struct Fixture {
 fn fixture() -> Fixture {
     let scratch = tempfile::tempdir().unwrap();
     let root = scratch.path().to_path_buf();
-    let mut store = Store::open(Workspace::init(&root, false).unwrap());
+    let mut store = Store::open(Workspace::init(&root).unwrap());
     let mut create = |key: &str| {
         let case = store.record(&command(key, None, key)).unwrap().created[0].id;
         for index in 1..=2 {
@@ -694,7 +694,7 @@ fn a_record_is_located_in_its_case_from_verified_events_whatever_the_index_says(
 #[test]
 fn a_transaction_id_a_killed_writer_staged_under_is_not_minted_again() {
     let scratch = tempfile::tempdir().unwrap();
-    let store = Store::open(Workspace::init(scratch.path(), false).unwrap());
+    let store = Store::open(Workspace::init(scratch.path()).unwrap());
     let staged = Id::new(Kind::Transaction, "abc").unwrap();
     let created = Id::new(Kind::Transaction, "def").unwrap();
     let free = Id::new(Kind::Transaction, "ghi").unwrap();

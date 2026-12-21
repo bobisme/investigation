@@ -21,7 +21,7 @@ investigation demo ./demo-case --scenario choice
 
 ```text
 demo  choice  <WORKSPACE>
-fixture  fixtures/vault-goldens/scenario-c  replayed 45 transactions  seed 0x5eed0c17
+fixture  fixtures/scenarios/scenario-c  replayed 45 transactions  seed 0x5eed0c17
 case  case-2ro
 open step  The superseding decision after the changed hard threshold awaits the retrospective and case closure; unknown comparison cells stay unknown.
 ...

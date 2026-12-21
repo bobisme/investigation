@@ -3,7 +3,7 @@
 //! Titles, synopses, annotations, rationales and lessons are free text that an
 //! actor may have written after reading hostile evidence. Only text compiled
 //! into the binary or a pinned method pack is guidance. Every channel (CLI
-//! JSON, CLI text and the vault) therefore presents authored text through one
+//! JSON, CLI text and the web viewer) therefore presents authored text through one
 //! of these functions:
 //!
 //! | Use | Function |

@@ -1804,7 +1804,7 @@ inv --workspace ./demo-case brief --format json
 inv --workspace ./demo-case schema comparison.add --format json
 inv --workspace ./demo-case next --format json
 inv --workspace ./demo-case check --format json
-inv --workspace ./demo-case vault render --format json
+# was: inv --workspace ./demo-case vault render --format json  (erratum 2026-12-21: the vault projection was removed; ADR 0043)
 # was: inv --workspace ./demo-case export --kind decision-record
 inv --workspace ./demo-case export --kind decision-record --audience internal  # (erratum 2026-11-23: --audience is required; W14.11)
 ```

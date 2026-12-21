@@ -23,7 +23,7 @@ The built executable is `target/debug/investigation`. Use the pinned Rust toolch
 
 ## Quickstart
 
-Put the executable on `PATH` and run these commands in an empty directory. They open a case beside a log file, record what the log shows in one batch and read the handoff; `start` creates the workspace. CI runs them as written. The [full quickstart](docs/quickstart.md) adds JSON output, receipt recovery after a lost response, a rendered vault and an exported report.
+Put the executable on `PATH` and run these commands in an empty directory. They open a case beside a log file, record what the log shows in one batch and read the handoff; `start` creates the workspace. CI runs them as written. The [full quickstart](docs/quickstart.md) adds JSON output, receipt recovery after a lost response, a static web copy and an exported report.
 
 <!-- quickstart:start -->
 ```sh
@@ -51,7 +51,7 @@ A batch holds one noun command per line, and a line may continue onto the next a
 
 For shorter text on routine writes, add `--concise` to `start` or `batch`, for example `investigation batch --concise -`. Warnings and refused lines stay visible. The flag leaves JSON unchanged. When handing off a correction, use `--revises` and `--revision-note` on the new observation so `brief` can link it to the earlier claim. Check any omissions before relying on a bounded handoff.
 
-When no workspace encloses the working directory, `start` creates `./casework` with the working directory as its import root and no vault, and records `--actor` as this machine's actor. For another layout, create the workspace first with `investigation init DIR --import-root ROOT`. Import roots are read-only inputs; a file passed to `--attach` must lie beneath one. Running `init` again on an existing workspace with `--import-root DIR` adds DIR. `init DIR --actor ACTOR` records ACTOR in `DIR/local/actor.toml` as this machine's actor for writes that name none; `--actor`, a request's actor, the `investigation.toml` actor and `AGENT` take precedence. Every write's receipt names the actor it used and where it came from (`attribution`, and an `Actor:` line in text), and warns when `AGENT` overrode the actor `init` recorded.
+When no workspace encloses the working directory, `start` creates `./casework` with the working directory as its import root, and records `--actor` as this machine's actor. For another layout, create the workspace first with `investigation init DIR --import-root ROOT`. Import roots are read-only inputs; a file passed to `--attach` must lie beneath one. Running `init` again on an existing workspace with `--import-root DIR` adds DIR. `init DIR --actor ACTOR` records ACTOR in `DIR/local/actor.toml` as this machine's actor for writes that name none; `--actor`, a request's actor, the `investigation.toml` actor and `AGENT` take precedence. Every write's receipt names the actor it used and where it came from (`attribution`, and an `Actor:` line in text), and warns when `AGENT` overrode the actor `init` recorded.
 
 To learn on a worked case first, `investigation demo ./demo-case --scenario choice` builds a tutorial workspace with real IDs (scenarios `debug`, `performance`, `research` and `choice`) and prints the tutorial path of plan §17.5, which its help lists too. The same scenario always gives the same bytes, and the workspace marker says it is a demo. The [method walkthroughs](docs/walkthroughs/README.md) explain each scenario step by step; CI runs every command in them.
 
@@ -120,7 +120,7 @@ python3 scripts/prove_milestone_a.py target/debug/investigation
 
 Use `--output PATH` to keep the case workspaces and their handoffs in a new directory. The proof records a scoped timeout explanation, checks a conditional architecture choice under a changed requirement, and tests both handoffs. The proof note records the independent cold reads and durability evidence. [Milestone A proof](docs/milestone-a.md)
 
-`python3 scripts/prove_milestone_b.py target/debug/investigation` runs the Milestone B checks on one executable from a clean copy of the committed tree. It covers four domains with their blindspot reviews and retrospectives, the producer conformance suite, the vault renders, drills 1–6 and neutrality, and writes one JSON report. [Milestone B proof](docs/milestone-b.md)
+`python3 scripts/prove_milestone_b.py target/debug/investigation` runs the Milestone B checks on one executable from a clean copy of the committed tree. It covers four domains with their blindspot reviews and retrospectives, the producer conformance suite, drills 1–6 and neutrality, and writes one JSON report. [Milestone B proof](docs/milestone-b.md)
 
 ## Repository contents
 

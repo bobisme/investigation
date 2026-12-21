@@ -28,7 +28,7 @@ const FIXTURE: &str = concat!(
 fn workspace(scratch: bool) -> (tempfile::TempDir, std::path::PathBuf, Store) {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let imports = if scratch {
         let imports = temporary.path().join("imports");
         fs::create_dir(&imports).unwrap();

@@ -165,7 +165,7 @@ struct Fixture {
 fn fixture() -> Fixture {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let mut store = Store::open(Workspace::open(&root).unwrap());
     let store_ref = &mut store;
     let input = json!({
@@ -998,7 +998,7 @@ fn every_report_kind_keeps_withheld_material_out() {
 fn withheld_option_case() -> (tempfile::TempDir, Store, Id, [Id; 2], u64) {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let mut store = Store::open(Workspace::open(&root).unwrap());
     let input = json!({
         "schema_version":"inv.command.v1", "command_id":"case", "case_id":null,

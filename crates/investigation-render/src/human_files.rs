@@ -1,46 +1,34 @@
-//! Reading the person-owned vault files (`Notes/`, `Boards/`, `Inbox/`)
-//! without following links, through the projection root (plan §12.1).
+//! Reading the person-owned folders (`Notes/`, `Boards/`, `Inbox/`) of a
+//! `vault/` folder the removed Markdown vault projection left in a workspace
+//! (ADR 0043), without following links, for a workspace archive.
 //!
-//! The one reader behind both consumers of human files:
-//!
-//! - a workspace archive copies every file below the human folders
-//!   ([`read_all`]), listing what it leaves out and why;
-//! - `vault snapshot-note` captures one file a record relies on
-//!   ([`read_one`]), and `vault note-snapshots` and the working vault's
-//!   annotation notes compare it with the bytes captured earlier
-//!   ([`read_live`], [`LiveFile::status`]).
-//!
-//! The root is the dedicated vault's `vault/` or, in existing-vault mode, the
-//! managed prefix inside the person's vault ([`crate::projection`]). Every
-//! directory below it is opened from its parent's handle with `O_NOFOLLOW`,
-//! and every file with `O_NOFOLLOW | O_NONBLOCK` and checked with `fstat`, so
-//! no symbolic link, special file or path outside the root is ever read. A
-//! path is a plain vault-relative path checked by
-//! [`investigation_core::human_file::folder`]: no absolute, `..`, hidden or
-//! empty component, so it cannot name anything outside the prefix either.
-//! Nothing here writes.
+//! The folders were the person's own, not generated, so an archive keeps
+//! copying them when the workspace still has them ([`read_all`]), listing
+//! what it leaves out and why; a restore puts them back under `vault/`.
+//! Every directory below `vault/` is opened from its parent's handle with
+//! `O_NOFOLLOW`, and every file with `O_NOFOLLOW | O_NONBLOCK` and checked
+//! with `fstat`, so no symbolic link, special file or path outside the
+//! folder is ever read. Nothing here writes.
 
 use std::{fs::File, io::Read, os::fd::OwnedFd};
 
-use investigation_core::{
-    human_file::{self, HUMAN_FOLDERS},
-    wire::Digest,
-};
+use investigation_core::human_file::HUMAN_FOLDERS;
 use investigation_store::{
     Workspace,
-    journal::hash_bytes,
-    store::archive::{MAX_HUMAN_NOTE_BYTES, MAX_HUMAN_NOTES, MAX_NOTE_SNAPSHOT_BYTES},
+    store::archive::{MAX_HUMAN_NOTE_BYTES, MAX_HUMAN_NOTES},
 };
 use rustix::{
-    fs::{AtFlags, Dir, FileType, Mode, OFlags, fstat, openat, statat},
+    fs::{AtFlags, CWD, Dir, FileType, Mode, OFlags, fstat, openat, statat},
     io::Errno,
 };
 
 use crate::{
     RenderError,
     export::archive::{HumanNote, SkippedNote},
-    projection,
 };
+
+/// The folder the removed projection wrote, relative to the workspace root.
+pub const LEGACY_VAULT: &str = "vault";
 
 const DIRECTORY: OFlags = OFlags::DIRECTORY
     .union(OFlags::RDONLY)
@@ -51,143 +39,27 @@ const FILE: OFlags = OFlags::RDONLY
     .union(OFlags::NONBLOCK)
     .union(OFlags::CLOEXEC);
 
-/// A reason a link is refused or skipped.
+/// A reason a link is skipped.
 pub const SYMBOLIC_LINK: &str = "symbolic link";
-/// A reason a device, socket, FIFO or folder is refused or skipped.
+/// A reason a device, socket, FIFO or folder is skipped.
 pub const NOT_A_REGULAR_FILE: &str = "not a regular file";
 
 /// What reading one person-owned file found.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum FileRead {
-    /// The exact bytes of a regular file within the limit.
+enum FileRead {
     Bytes(Vec<u8>),
-    /// Nothing at the path (or the vault or prefix holds no such folder).
-    Missing,
-    /// The path is a link, lies below one, is not a regular file or is over
-    /// the limit; the reason is a fixed phrase.
-    Refused(String),
-}
-
-/// A person-owned file as read now, for comparing with a note snapshot.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum LiveFile {
-    /// A regular file within the limit: the digest and size of its bytes.
-    Read { sha256: Digest, bytes: u64 },
-    /// Nothing at the path.
-    Missing,
-    /// A link, special file or file over the limit; the reason is a fixed
-    /// phrase ([`FileRead::Refused`]).
-    Refused(String),
-}
-
-impl From<FileRead> for LiveFile {
-    fn from(read: FileRead) -> Self {
-        match read {
-            FileRead::Bytes(bytes) => Self::Read {
-                sha256: hash_bytes(&bytes),
-                bytes: bytes.len() as u64,
-            },
-            FileRead::Missing => Self::Missing,
-            FileRead::Refused(reason) => Self::Refused(reason),
-        }
-    }
-}
-
-/// How the live file compares with the bytes a snapshot captured: what
-/// `vault note-snapshots` reports and the working vault's annotation note
-/// shows.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum LiveStatus {
-    /// The live file holds exactly the captured bytes.
-    Unchanged,
-    /// The live file holds other bytes: their digest and size.
-    Changed {
-        sha256: Digest,
-        bytes: u64,
-    },
     Missing,
     Refused(String),
 }
 
-impl LiveFile {
-    /// Compare with the `captured` digest.
-    pub fn status(&self, captured: &Digest) -> LiveStatus {
-        match self {
-            Self::Read { sha256, .. } if sha256 == captured => LiveStatus::Unchanged,
-            Self::Read { sha256, bytes } => LiveStatus::Changed {
-                sha256: sha256.clone(),
-                bytes: *bytes,
-            },
-            Self::Missing => LiveStatus::Missing,
-            Self::Refused(reason) => LiveStatus::Refused(reason.clone()),
-        }
-    }
-}
-
-impl LiveStatus {
-    /// `unchanged`, `changed`, `missing` or `refused`.
-    pub const fn word(&self) -> &'static str {
-        match self {
-            Self::Unchanged => "unchanged",
-            Self::Changed { .. } => "changed",
-            Self::Missing => "missing",
-            Self::Refused(_) => "refused",
-        }
-    }
-}
-
-/// Read the person-owned file at `path` ([`read_one`]) for comparison.
-pub fn read_live(workspace: &Workspace, path: &str) -> Result<LiveFile, RenderError> {
-    read_one(workspace, path).map(LiveFile::from)
-}
-
-/// The projection root, opened without following links; `None` when the
-/// vault is disabled or the managed prefix does not exist yet.
+/// The workspace's left-over `vault/`, opened without following a link, or
+/// `None` when there is none.
 fn open_root(workspace: &Workspace) -> Result<Option<OwnedFd>, RenderError> {
-    if !workspace.config().vault_policy.enabled {
-        return Ok(None);
+    let path = workspace.root().join(LEGACY_VAULT);
+    match openat(CWD, &path, DIRECTORY, Mode::empty()) {
+        Ok(fd) => Ok(Some(fd)),
+        Err(Errno::NOENT | Errno::LOOP | Errno::NOTDIR) => Ok(None),
+        Err(error) => Err(RenderError::io(LEGACY_VAULT, error)),
     }
-    projection::open_root(workspace, false)
-}
-
-/// Read the person-owned file at vault-relative `path` (relative to the
-/// managed prefix in existing-vault mode), at most
-/// `vault.note_snapshot_bytes`. A path that is not a plain path below the
-/// human folders is a [`RenderError::InvalidPath`].
-pub fn read_one(workspace: &Workspace, path: &str) -> Result<FileRead, RenderError> {
-    human_file::folder(path).map_err(|reason| RenderError::InvalidPath {
-        path: path.to_owned(),
-        reason,
-    })?;
-    let Some(root) = open_root(workspace)? else {
-        return Ok(FileRead::Missing);
-    };
-    let components: Vec<&str> = path.split('/').collect();
-    let (name, parents) = components.split_last().expect("a checked path has a file");
-    let mut directory = root;
-    for (depth, component) in parents.iter().enumerate() {
-        directory = match openat(&directory, *component, DIRECTORY, Mode::empty()) {
-            Ok(fd) => fd,
-            Err(Errno::NOENT) => return Ok(FileRead::Missing),
-            Err(Errno::LOOP) => return Ok(FileRead::Refused(SYMBOLIC_LINK.to_owned())),
-            Err(Errno::NOTDIR) => {
-                return match statat(&directory, *component, AtFlags::SYMLINK_NOFOLLOW) {
-                    Ok(stat) if FileType::from_raw_mode(stat.st_mode) == FileType::Symlink => {
-                        Ok(FileRead::Refused(SYMBOLIC_LINK.to_owned()))
-                    }
-                    _ => Ok(FileRead::Missing),
-                };
-            }
-            Err(error) => return Err(RenderError::io(components[..=depth].join("/"), error)),
-        };
-    }
-    read_file(
-        &directory,
-        name,
-        path,
-        MAX_NOTE_SNAPSHOT_BYTES,
-        "vault.note_snapshot_bytes",
-    )
 }
 
 /// Open and read one entry of `directory` without following a link.
@@ -227,15 +99,19 @@ fn read_file(
     Ok(FileRead::Bytes(bytes))
 }
 
-/// Every regular file below the human folders of the projection root, never
-/// following a link, with what was left out and why: links, special files,
-/// names that are not UTF-8, render temporaries and files over the archive
-/// limits. Paths are relative to the root (`Notes/plan.md`).
-pub fn read_all(workspace: &Workspace) -> Result<(Vec<HumanNote>, Vec<SkippedNote>), RenderError> {
+/// Every regular file below the human folders of the workspace's left-over
+/// `vault/`, never following a link, with what was left out and why: links,
+/// special files, names that are not UTF-8, render temporaries and files
+/// over the archive limits. Paths are relative to `vault/`
+/// (`Notes/plan.md`). `None` when the workspace has no `vault/`.
+#[allow(clippy::type_complexity)]
+pub fn read_all(
+    workspace: &Workspace,
+) -> Result<Option<(Vec<HumanNote>, Vec<SkippedNote>)>, RenderError> {
     let mut notes = Vec::new();
     let mut skipped = Vec::new();
     let Some(root) = open_root(workspace)? else {
-        return Ok((notes, skipped));
+        return Ok(None);
     };
     for folder in HUMAN_FOLDERS {
         match openat(&root, folder, DIRECTORY, Mode::empty()) {
@@ -254,7 +130,7 @@ pub fn read_all(workspace: &Workspace) -> Result<(Vec<HumanNote>, Vec<SkippedNot
             Err(error) => return Err(RenderError::io(folder, error)),
         }
     }
-    Ok((notes, skipped))
+    Ok(Some((notes, skipped)))
 }
 
 fn walk(

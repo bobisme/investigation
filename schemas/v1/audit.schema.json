@@ -1,7 +1,7 @@
 {
   "$defs": {
     "Audience": {
-      "description": "The most sensitive level a reader may see. `internal` is the default\naudience of `show`, `brief` and the projected vault.",
+      "description": "The most sensitive level a reader may see. `internal` is the default\naudience of `show`, `brief` and the web viewer.",
       "enum": [
         "public",
         "internal",

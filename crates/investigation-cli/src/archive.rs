@@ -8,8 +8,7 @@
 //!
 //! `archive restore DIR PATH` and `archive fork DIR PATH` publish a verified
 //! archive as a workspace at a new or empty PATH (W11.18, ADR 0013); see
-//! `investigation_render::export::restore`. Afterwards the vault, when the
-//! workspace renders one, is rendered like any `vault render`.
+//! `investigation_render::export::restore`.
 //!
 //! `archive pins release [--stale | PIN...]` removes the records of
 //! archive pins no process holds any more (W11.09). A live pin is refused,
@@ -22,18 +21,14 @@ use investigation_core::{
     PROGRAM_NAME,
     wire::{ErrorCode, Failure},
 };
-use investigation_render::{
-    VaultRenderer,
-    export::{
-        restore::{
-            Completed, Mode, Refusal, Restored, Resumed, STAGING, restore_archive, resume_archive,
-        },
-        verify::{VerifyReport, verify_export},
+use investigation_render::export::{
+    restore::{
+        Completed, Mode, Refusal, Restored, Resumed, STAGING, restore_archive, resume_archive,
     },
-    render_vault, working_policy,
+    verify::{VerifyReport, verify_export},
 };
 use investigation_store::{
-    Store, Workspace,
+    Store,
     store::pins::{PinInfo, PinRelease},
 };
 use serde_json::{Value, json};
@@ -147,7 +142,7 @@ head equal to the archive's, and only then is the copy moved into PATH, with
 state/ (the workspace marker) last. A restore stopped part way leaves PATH
 without a marker, so check refuses it; a non-empty PATH is refused, so run the
 same command with --resume to retry there. Nothing is written outside PATH,
-and DIR is never written. The vault, when enabled, is rendered afterwards.
+and DIR is never written.
 
 --resume clears an interrupted restore at PATH and restores again. It clears
 only a .restore-staging folder that a restore of this same archive made
@@ -417,37 +412,7 @@ fn publish(args: &PublishArgs, mode: Mode) -> Result<Output, Failure> {
     } else {
         restore_archive(&args.dir, &args.path, mode).map_err(refused)?
     };
-    let vault = render_restored(&restored);
-    Ok(publish_output(&restored, &shown, vault))
-}
-
-/// Render the vault of a published restore: the disposable projection is
-/// rebuilt, never copied. A vault outside PATH is left alone, and a failed
-/// render leaves the workspace published with the vault pending.
-fn render_restored(restored: &Restored) -> Value {
-    let pending = |reason: String| json!({"rendered": false, "reason": reason});
-    let workspace = match Workspace::open(&restored.root) {
-        Ok(workspace) => workspace,
-        Err(error) => return pending(error.to_string()),
-    };
-    let vault = &workspace.config().vault_policy;
-    if !vault.enabled {
-        return json!({"rendered": false, "reason": "The vault is disabled in investigation.toml."});
-    }
-    if !vault.uses_workspace_vault() {
-        return pending(
-            "investigation.toml names an existing vault outside PATH, which a restore never writes. Run vault render when that vault is the right target for this workspace.".to_owned(),
-        );
-    }
-    let policy = working_policy(&workspace);
-    let mut store = Store::open(workspace);
-    match render_vault(&mut store, &VaultRenderer, &policy, &mut |_| {}) {
-        Ok(report) => json!({
-            "rendered": true,
-            "generation": report.publish.generation.id(),
-        }),
-        Err(error) => pending(error.to_string()),
-    }
+    Ok(publish_output(&restored, &shown))
 }
 
 /// `--resume` found the interrupted run published: only its leftover
@@ -488,7 +453,7 @@ fn completed_output(completed: &Completed, shown: &str) -> Output {
     Output::success("already_published", value, text)
 }
 
-fn publish_output(restored: &Restored, shown: &str, vault: Value) -> Output {
+fn publish_output(restored: &Restored, shown: &str) -> Output {
     let root = restored.root.to_string_lossy().into_owned();
     let check_argv = [
         PROGRAM_NAME,
@@ -532,7 +497,6 @@ fn publish_output(restored: &Restored, shown: &str, vault: Value) -> Output {
             "index": check.index,
         },
         "human_notes": restored.human_notes,
-        "vault": vault,
         "next": [{"kind": "local_read", "argv": check_argv}],
     });
     let mut text = format!(
@@ -553,11 +517,6 @@ fn publish_output(restored: &Restored, shown: &str, vault: Value) -> Output {
         "\nfrom {shown}  {}\ncheck passed before publication; every case head matches the archive\n{identity}",
         restored.export_id
     );
-    if value["vault"]["rendered"] == json!(false)
-        && let Some(reason) = value["vault"]["reason"].as_str()
-    {
-        let _ = write!(text, "\nvault not rendered: {reason}");
-    }
     let _ = write!(text, "\nNext: {}", check_argv.join(" "));
     Output::success(result, value, text)
 }

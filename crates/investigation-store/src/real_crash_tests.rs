@@ -301,7 +301,7 @@ fn command(case: Option<Id>, key: &str) -> (Command, SemanticRequest) {
 
 fn seed(root: &Path) {
     for (name, _) in SCENARIOS {
-        let workspace = Workspace::init(&root.join(name), false).unwrap();
+        let workspace = Workspace::init(&root.join(name)).unwrap();
         let path = workspace.root().join(CAPTURE_STAGING);
         let mut capture = File::create(&path).unwrap();
         capture.write_all(PAYLOAD).unwrap();

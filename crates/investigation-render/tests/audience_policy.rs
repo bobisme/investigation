@@ -1,5 +1,5 @@
-//! Classification-aware projection: the audience policy on every vault
-//! channel.
+//! Classification-aware planning: the audience policy on every channel of
+//! the record notes.
 //!
 //! One case mixes internal records with records raised to `restricted`
 //! through the real `classification.raise` operation: a rival hypothesis, an
@@ -10,33 +10,26 @@
 //! string carries [`RESTRICTED`] and every internal string [`INTERNAL`], so a
 //! byte scan of the whole plan (paths and contents) finds any channel that
 //! leaks: bodies, titles, aliases, frontmatter, filenames, link labels,
-//! backlink reasons, tables, counts, native Base files, the Overview and
-//! `Start Here.md`.
+//! backlink reasons, tables, counts and the Overview.
 
 mod support;
 
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{fs, path::Path};
 
 use investigation_core::{
     identity::Id,
     wire::{CommitResult, Receipt},
 };
-use investigation_render::{
-    Audience, RenderPlan, VaultRenderer, VerifiedSnapshot, ViewPolicy, compat::Profile, layout,
-    render, render_vault,
-};
+use investigation_render::{Audience, RenderPlan, VerifiedSnapshot, ViewPolicy, layout, render};
 use investigation_store::{Store, Workspace};
 use serde_json::{Value, json};
-use support::vault;
+use support::notes;
 
 const ACTOR: &str = "agent:audience-test";
-/// Prefix of every restricted string: it must never reach a vault rendered
-/// for the `internal` or `public` audience.
+/// Prefix of every restricted string: it must never reach a plan made for
+/// the `internal` or `public` audience.
 const RESTRICTED: &str = "ZEBRACODE";
-/// Prefix of every internal string: it must never reach a `public` vault.
+/// Prefix of every internal string: it must never reach a `public` plan.
 const INTERNAL: &str = "OTTERNOTE";
 /// A restricted comparison's measured value.
 const RESTRICTED_VALUE: &str = "424242";
@@ -148,7 +141,7 @@ struct Fixture {
 fn fixture() -> Fixture {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("workspace");
-    Workspace::init(&root, true).unwrap();
+    Workspace::init(&root).unwrap();
     let config = root.join("investigation.toml");
     let contents = fs::read_to_string(&config).unwrap();
     fs::write(
@@ -473,38 +466,11 @@ fn fixture() -> Fixture {
     }
 }
 
-/// The plan for `audience` with a supported viewer release, so native
-/// Bases, the case map and its notes are planned and their bytes scanned
-/// with everything else.
+/// The plan for `audience`, every byte of which the tests scan.
 fn plan(fixture: &mut Fixture, audience: Audience) -> RenderPlan {
     let snapshot = VerifiedSnapshot::read(&mut fixture.store).unwrap();
-    let viewer = Profile::bundled().resolve(Some(&Profile::bundled().pinned_release.version));
-    let plan = render(
-        &snapshot,
-        &ViewPolicy::for_audience(audience).with_viewer(viewer),
-    )
-    .unwrap();
-    assert!(
-        plan.entries()
-            .iter()
-            .any(|entry| entry.path().as_str().ends_with(".base"))
-    );
-    plan
+    render(&snapshot, &ViewPolicy::for_audience(audience)).unwrap()
 }
-
-/// Relation words that come from a record's content.
-const CONTENT_LABELS: &[&str] = &[
-    "supports",
-    "contradicts",
-    "non-diagnostic for",
-    "inconclusive for",
-    "assesses",
-    "judged against: meets",
-    "judged against: fails",
-    "judged against: partially meets",
-    "judged against: unknown",
-    "judged against: not applicable",
-];
 
 fn text(plan: &RenderPlan, path: &str) -> String {
     String::from_utf8(plan.entry(path).unwrap().content().to_vec()).unwrap()
@@ -515,7 +481,7 @@ fn note(plan: &RenderPlan, case: Id, id: Id) -> String {
     text(plan, path.as_str())
 }
 
-/// Every vault byte that names `needle`, as `path: line`.
+/// Every planned byte that names `needle`, as `path: line`.
 fn leaks(plan: &RenderPlan, needle: &str) -> Vec<String> {
     let mut found = Vec::new();
     for entry in plan.entries() {
@@ -531,7 +497,7 @@ fn leaks(plan: &RenderPlan, needle: &str) -> Vec<String> {
 }
 
 #[test]
-fn no_vault_byte_carries_text_above_the_audience() {
+fn no_planned_byte_carries_text_above_the_audience() {
     let mut fixture = fixture();
     for audience in [Audience::Public, Audience::Internal, Audience::Restricted] {
         let plan = plan(&mut fixture, audience);
@@ -570,42 +536,21 @@ fn no_vault_byte_carries_text_above_the_audience() {
         for &(case, id) in &fixture.restricted {
             let note = note(&plan, case, id);
             assert_eq!(
-                vault::property(&note, "inv_withheld").is_some(),
+                notes::property(&note, "inv_withheld").is_some(),
                 withheld,
                 "{id} for {audience:?}\n{note}"
             );
             if withheld {
-                assert_eq!(vault::property(&note, "aliases"), Some("[]".to_owned()));
+                assert_eq!(notes::property(&note, "aliases"), Some("[]".to_owned()));
                 assert!(note.contains(&format!("\n# {id}\n")), "{note}");
             }
         }
-        // The case map is planned and scanned above. Its edges from a
-        // withheld record never carry a relation word taken from content.
-        let map = text(&plan, layout::case_map(fixture.case).unwrap().as_str());
-        let map: Value = serde_json::from_str(&map).unwrap();
-        let mut edges = 0;
-        for edge in map["edges"].as_array().unwrap() {
-            edges += 1;
-            let from: Id = edge["fromNode"].as_str().unwrap().parse().unwrap();
-            let label = edge["label"].as_str().unwrap();
-            if withheld && fixture.restricted.iter().any(|&(_, id)| id == from) {
-                assert!(!CONTENT_LABELS.contains(&label), "{audience:?}: {edge}");
-            }
-        }
-        // Not vacuous where the audience may see the case's own records; a
-        // public audience sees internal records as placeholders whose
-        // lineage is withheld, so no edge is drawn from them.
-        assert_eq!(
-            edges > 0,
-            audience != Audience::Public,
-            "{audience:?}: {edges} edges"
-        );
         let overview = text(
             &plan,
             layout::case_overview(fixture.secret_case).unwrap().as_str(),
         );
         assert_eq!(
-            vault::property(&overview, "inv_withheld").is_some(),
+            notes::property(&overview, "inv_withheld").is_some(),
             withheld
         );
     }
@@ -633,12 +578,12 @@ fn a_conclusion_whose_decisive_objection_is_hidden_is_never_shown_clean() {
     );
     assert!(!strongest.contains("critical"), "{strongest}");
     assert_eq!(
-        vault::property(&conclusion, "inv_disposition").as_deref(),
+        notes::property(&conclusion, "inv_disposition").as_deref(),
         Some("disputed")
     );
 
     // Its objections list keeps the hidden objection as a placeholder.
-    let objections = vault::section(&conclusion, "Reviews and objections").unwrap();
+    let objections = notes::section(&conclusion, "Reviews and objections").unwrap();
     assert!(
         objections.contains(&format!(
             "|{objection}]]: details withheld by the view policy\n"
@@ -674,20 +619,6 @@ fn a_conclusion_whose_decisive_objection_is_hidden_is_never_shown_clean() {
         "{overview}"
     );
     assert!(overview.contains("Withheld by the view policy (relation not shown):"));
-
-    // Start Here names the answer with its effective, disputed state, and
-    // says its lists leave withheld records out.
-    let start = text(&plan, "Start Here.md");
-    assert!(
-        start.contains("  - Withheld by the view policy: "),
-        "{start}"
-    );
-    assert!(
-        start.contains(&format!(
-            "|{INTERNAL} conclusion statement]], effective `disputed`"
-        )),
-        "{start}"
-    );
 }
 
 #[test]
@@ -718,7 +649,7 @@ fn a_measurement_flag_that_reads_a_withheld_run_names_only_its_rule() {
         fixture.measured,
     );
     let flags =
-        vault::section(&internal, "Measurement flags").unwrap_or_else(|| panic!("{internal}"));
+        notes::section(&internal, "Measurement flags").unwrap_or_else(|| panic!("{internal}"));
     assert!(
         flags.contains(
             "- `measurement.quantile_below_order_statistic_bound`: details withheld by the view policy; the rule read a withheld record."
@@ -738,67 +669,4 @@ fn a_measurement_flag_that_reads_a_withheld_run_names_only_its_rule() {
         fixture.measured,
     );
     assert!(cleared.contains(&samples), "{cleared}");
-}
-
-fn files_under(root: &Path) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let mut pending = vec![root.to_owned()];
-    while let Some(directory) = pending.pop() {
-        let Ok(entries) = fs::read_dir(&directory) else {
-            continue;
-        };
-        for entry in entries {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                pending.push(path);
-            } else {
-                found.push(path);
-            }
-        }
-    }
-    found.sort();
-    found
-}
-
-fn vault_mentions(vault: &Path, needle: &str) -> Vec<String> {
-    files_under(vault)
-        .into_iter()
-        .filter(|path| {
-            path.to_string_lossy().contains(needle)
-                || String::from_utf8_lossy(&fs::read(path).unwrap()).contains(needle)
-        })
-        .map(|path| path.display().to_string())
-        .collect()
-}
-
-#[test]
-fn narrowing_the_audience_and_rendering_again_removes_what_was_shown() {
-    let mut fixture = fixture();
-    let vault = fixture.store.workspace().root().join("vault");
-    let cleared = ViewPolicy::for_audience(Audience::Restricted);
-    render_vault(&mut fixture.store, &VaultRenderer, &cleared, &mut |_| {}).unwrap();
-    assert!(!vault_mentions(&vault, RESTRICTED).is_empty());
-
-    let report = render_vault(
-        &mut fixture.store,
-        &VaultRenderer,
-        &ViewPolicy::default(),
-        &mut |_| {},
-    )
-    .unwrap();
-    assert!(report.drift.is_empty(), "{:?}", report.drift);
-    assert!(report.unknown.is_empty(), "{:?}", report.unknown);
-    let left = vault_mentions(&vault, RESTRICTED);
-    assert!(left.is_empty(), "{left:#?}");
-    assert!(vault_mentions(&vault, RESTRICTED_VALUE).is_empty());
-
-    render_vault(
-        &mut fixture.store,
-        &VaultRenderer,
-        &ViewPolicy::for_audience(Audience::Public),
-        &mut |_| {},
-    )
-    .unwrap();
-    let left = vault_mentions(&vault, INTERNAL);
-    assert!(left.is_empty(), "{left:#?}");
 }

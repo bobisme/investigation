@@ -124,7 +124,7 @@ class Workspace:
         for name in attempts:
             self.output_dir(name).mkdir(parents=True)
         roots = [arg for name in attempts for arg in ("--import-root", str(self.output_dir(name)))]
-        self.cli(["init", str(self.path), "--no-vault", *roots], workspace=False)
+        self.cli(["init", str(self.path), *roots], workspace=False)
 
     def output_dir(self, attempt):
         return self.root / f"out-{attempt}"
@@ -374,7 +374,7 @@ class CaseRun:
         heads = workspace.cli(["workspace", "check"]).get("heads", [])
         out_root = workspace.output_dir(next(iter(workspace.attempts)))
         fresh = workspace.root / "round-trip"
-        init = workspace.cli(["init", str(fresh), "--no-vault", "--import-root", str(out_root)], workspace=False)
+        init = workspace.cli(["init", str(fresh), "--import-root", str(out_root)], workspace=False)
         if init.get("ok") is not True:
             self.fail("round-trip", f"init: {json.dumps(init)[:300]}")
         fresh_cli = Workspace.__new__(Workspace)

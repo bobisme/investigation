@@ -46,7 +46,7 @@ pub const DEFAULT_LEVEL: ClassificationLevel = ClassificationLevel::Internal;
 pub const CHANGE_ROLE: &str = "classification";
 
 /// The most sensitive level a reader may see. `internal` is the default
-/// audience of `show`, `brief` and the projected vault.
+/// audience of `show`, `brief` and the web viewer.
 #[derive(
     Clone, Copy, Debug, Default, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize, JsonSchema,
 )]

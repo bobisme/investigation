@@ -96,15 +96,12 @@ struct Casework {
 }
 
 impl Casework {
-    fn new(vault: bool) -> Self {
+    fn new() -> Self {
         let directory = tempfile::tempdir().unwrap();
         let sources = directory.path().join("sources");
         fs::create_dir(&sources).unwrap();
         let mut args = strings(&["init", "ws", "--import-root"]);
         args.push(sources.display().to_string());
-        if !vault {
-            args.push("--no-vault".to_owned());
-        }
         args.extend(strings(&["--format", "json"]));
         let init = invoke(directory.path(), &args, None);
         assert!(init.accepted(), "{}", init.body);
@@ -321,8 +318,6 @@ const FUZZED: &[&str] = &[
     "capture append",
     "capture attach",
     "capture finalize",
-    "vault snapshot-note",
-    "vault reconcile",
 ];
 
 /// Commands that may write but name no case to write into, with the reason.
@@ -361,34 +356,6 @@ const NOT_CASE_TARGETED: &[(&str, &str)] = &[
         "removes stale archive pin records below local/pins, machine-local bookkeeping; it records nothing and names no case",
     ),
     (
-        "vault render",
-        "regenerates the vault projection and records nothing; the fuzz runs it and checks every journal is unchanged",
-    ),
-    (
-        "vault copy-map",
-        "creates one human-owned board file and records nothing",
-    ),
-    (
-        "vault remove",
-        "deletes generated vault files and records nothing",
-    ),
-    (
-        "vault unrelease",
-        "ends a release in the render manifest and renders the vault; records nothing",
-    ),
-    (
-        "vault clean-conflicts",
-        "--apply deletes set-aside edits under local/conflicts/, machine-local bookkeeping; records nothing",
-    ),
-    (
-        "workspace config set",
-        "rewrites vault_policy.viewer_release in investigation.toml; records nothing",
-    ),
-    (
-        "workspace config unset",
-        "removes vault_policy.viewer_release from investigation.toml; records nothing",
-    ),
-    (
         "export",
         "writes files outside canonical state and records nothing",
     ),
@@ -411,10 +378,6 @@ const NOT_CASE_TARGETED: &[(&str, &str)] = &[
     (
         "integration remove",
         "changes one file the user names outside any workspace",
-    ),
-    (
-        "vault obsidian-setup",
-        "--apply changes the viewer configuration folder and records nothing",
     ),
     (
         "review retrospective",
@@ -497,7 +460,7 @@ fn declared_writes() -> BTreeSet<String> {
             writes.insert(name.to_owned());
         }
     }
-    assert!(writes.contains("record") && writes.contains("vault reconcile"));
+    assert!(writes.contains("record") && writes.contains("capture finalize"));
     writes
 }
 
@@ -546,7 +509,7 @@ struct Targeting {
 
 impl Targeting {
     fn new(seed: u64) -> Self {
-        let mut casework = Casework::new(true);
+        let mut casework = Casework::new();
         let mut sources = BTreeMap::new();
         let mut observations = BTreeMap::new();
         for title in ["First question", "Second question"] {
@@ -832,26 +795,6 @@ impl Targeting {
                 probe.request_case = Some(case);
                 probe.handle = Some(handle);
             }
-            "vault snapshot-note" => {
-                let choice = OBJECTS[variant];
-                let (id, case) = self.object(choice, named, other);
-                let note = format!("Notes/{key}.md");
-                fs::write(
-                    self.casework.root.join("vault").join(&note),
-                    format!("Probe {key}\n"),
-                )
-                .unwrap();
-                probe.args = strings(&[
-                    "vault",
-                    "snapshot-note",
-                    &note,
-                    "--on",
-                    &id,
-                    "--command-id",
-                    &key,
-                ]);
-                probe.object_case = Some(case);
-            }
             _ => unreachable!("{family}"),
         }
         if let Some(value) = self.selector_value(selector, named, other) {
@@ -1018,7 +961,7 @@ fn every_write_command_is_fuzzed_for_targeting_or_names_no_case() {
     for command in FUZZED {
         assert!(
             shards.iter().any(|family| family.starts_with(command))
-                || ["capture finalize", "vault reconcile"].contains(command),
+                || ["capture finalize"].contains(command),
             "{command} is classified as fuzzed but no shard sends it"
         );
     }
@@ -1026,7 +969,7 @@ fn every_write_command_is_fuzzed_for_targeting_or_names_no_case() {
 
 /// The families each shard sends, with their number of variants: which
 /// source, object or request case a call names. Shard 0 also finalizes its
-/// capture handles and shard 1 reconciles vault paths. The shards run in
+/// capture handles and shard 1 rebuilds the index. The shards run in
 /// parallel, each in its own workspace.
 const SHARDS: [&[(&str, usize)]; 3] = [
     &[
@@ -1048,7 +991,6 @@ const SHARDS: [&[(&str, usize)]; 3] = [
         ("capture begin", 2),
         ("capture begin new case", 1),
         ("capture attach", 1),
-        ("vault snapshot-note", OBJECTS.len()),
     ],
 ];
 
@@ -1076,7 +1018,7 @@ fn targeting_shard(shard: usize) {
     }
     match shard {
         0 => finalize_phase(&mut fuzz),
-        1 => reconcile_phase(&mut fuzz),
+        1 => fuzz.journal_neutral(&["workspace", "repair", "index"]),
         _ => {}
     }
     report(&fuzz, seed, shard);
@@ -1120,55 +1062,6 @@ fn finalize_phase(fuzz: &mut Targeting) {
             }
             fuzz.send(&probe, &case, &other);
         }
-    }
-}
-
-/// `vault reconcile --disposition propose-change`: the path names the case.
-/// `repair index` and `vault render`, which name no case, leave every
-/// journal alone.
-fn reconcile_phase(fuzz: &mut Targeting) {
-    fuzz.journal_neutral(&["workspace", "repair", "index"]);
-    let mut selectors = SELECTORS.to_vec();
-    fuzz.rng.shuffle(&mut selectors);
-    for (index, selector) in selectors.into_iter().enumerate() {
-        let cases = fuzz.named_cases();
-        let (named, other) = (cases[index % 2].clone(), cases[1 - index % 2].clone());
-        let overview = format!("Cases/{named}/Overview.md");
-        let path = fuzz.casework.root.join("vault").join(&overview);
-        if !path.is_file() {
-            fuzz.journal_neutral(&["vault", "render"]);
-        }
-        let mut text = fs::read_to_string(&path).unwrap();
-        text.push_str(&format!("\nEdited by probe {index}.\n"));
-        fs::write(&path, text).unwrap();
-        fuzz.journal_neutral(&["vault", "render"]);
-        let key = fuzz.key();
-        let mut probe = Probe {
-            family: "vault reconcile",
-            args: strings(&[
-                "vault",
-                "reconcile",
-                &overview,
-                "--disposition",
-                "propose-change",
-                "--field",
-                "title",
-                "--value",
-                &format!("Retitled by {key}"),
-                "--command-id",
-                &key,
-            ]),
-            stdin: None,
-            selector,
-            request_case: Some(named.clone()),
-            object_case: None,
-            creates_case: false,
-            handle: None,
-        };
-        if let Some(value) = fuzz.selector_value(selector, &named, &other) {
-            probe.args.splice(0..0, ["--case".to_owned(), value]);
-        }
-        fuzz.send(&probe, &named, &other);
     }
 }
 
@@ -1240,7 +1133,7 @@ fn blob_path(root: &Path, digest: &str) -> PathBuf {
 
 #[test]
 fn retention_reclaim_removes_only_bytes_of_the_case_it_names() {
-    let mut work = Casework::new(false);
+    let mut work = Casework::new();
     let mut started = Vec::new();
     for case in ["a", "b"] {
         let file = work.source_file(&format!("capture of case {case}"));
@@ -1489,7 +1382,7 @@ fn staged_items(casework: &Casework, handle: &str) -> usize {
 
 #[test]
 fn every_write_command_retried_after_a_lost_response_is_recorded_exactly_once() {
-    let mut casework = Casework::new(true);
+    let mut casework = Casework::new();
     let first = casework.source_file("First question");
     let started = casework.ok(
         &[
@@ -1530,8 +1423,6 @@ fn every_write_command_retried_after_a_lost_response_is_recorded_exactly_once() 
         Some(&begin_request("retry-handle", Some(&case))),
     );
     let handle = begun["handle"].as_str().unwrap().to_owned();
-    let vault_note = casework.root.join("vault/Notes/retry.md");
-    fs::write(&vault_note, "A human note the records rely on.\n").unwrap();
 
     let with_case = |args: &[&str]| {
         let mut full = strings(&["--case", &case]);
@@ -1567,13 +1458,6 @@ fn every_write_command_retried_after_a_lost_response_is_recorded_exactly_once() 
         .source_file("Second question")
         .display()
         .to_string();
-    // A drifted generated note for vault reconcile.
-    casework.ok(&["vault", "render"], None);
-    let overview = format!("Cases/{case}/Overview.md");
-    let overview_path = casework.root.join("vault").join(&overview);
-    let edited = fs::read_to_string(&overview_path).unwrap() + "\nEdited by hand.\n";
-    fs::write(&overview_path, edited).unwrap();
-    casework.ok(&["vault", "render"], None);
 
     let plan = vec![
         Retried {
@@ -1735,64 +1619,6 @@ fn every_write_command_retried_after_a_lost_response_is_recorded_exactly_once() 
             stdin: Some(finalize(0)),
             changed_args: strings(&["capture", "finalize", "--input", "-"]),
             changed_stdin: Some(finalize(1)),
-            staged_on: None,
-        },
-        Retried {
-            command: "vault snapshot-note",
-            key: "retry-snapshot".into(),
-            args: with_case(&[
-                "vault",
-                "snapshot-note",
-                "Notes/retry.md",
-                "--on",
-                &observation,
-                "--command-id",
-                "retry-snapshot",
-            ]),
-            stdin: None,
-            changed_args: with_case(&[
-                "vault",
-                "snapshot-note",
-                "Notes/retry.md",
-                "--on",
-                &case,
-                "--command-id",
-                "retry-snapshot",
-            ]),
-            changed_stdin: None,
-            staged_on: None,
-        },
-        Retried {
-            command: "vault reconcile",
-            key: "retry-reconcile".into(),
-            args: strings(&[
-                "vault",
-                "reconcile",
-                &overview,
-                "--disposition",
-                "propose-change",
-                "--field",
-                "title",
-                "--value",
-                "Retitled once",
-                "--command-id",
-                "retry-reconcile",
-            ]),
-            stdin: None,
-            changed_args: strings(&[
-                "vault",
-                "reconcile",
-                &overview,
-                "--disposition",
-                "propose-change",
-                "--field",
-                "title",
-                "--value",
-                "Retitled twice",
-                "--command-id",
-                "retry-reconcile",
-            ]),
-            changed_stdin: None,
             staged_on: None,
         },
     ];
@@ -2012,7 +1838,7 @@ fn workspace_args(casework: &Casework, args: &[&str]) -> Vec<String> {
 
 #[test]
 fn each_ordinary_error_is_resolved_by_following_the_repair_it_returns() {
-    let mut casework = Casework::new(false);
+    let mut casework = Casework::new();
     let mut cases = Vec::new();
     let mut observations = Vec::new();
     for title in ["First question", "Second question"] {

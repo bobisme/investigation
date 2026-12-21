@@ -21,7 +21,7 @@ investigation demo ./demo-case --scenario performance
 
 ```text
 demo  performance  <WORKSPACE>
-fixture  fixtures/vault-goldens/scenario-b  replayed 75 transactions  seed 0x5eed0b17
+fixture  fixtures/scenarios/scenario-b  replayed 75 transactions  seed 0x5eed0b17
 case  case-2b0
 open step  The bounded conclusions await the attributed retrospective and case closure.
 ...

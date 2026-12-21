@@ -45,7 +45,7 @@ use serde_json::Value;
 
 use super::{Facts, citing, effective_word, lifecycle, naming, refs, scalar_word, token, wire};
 use crate::{
-    PlanPath, RenderError, bases, layout, marker,
+    PlanPath, RenderError, layout, marker,
     note::{NoteContext, VAULT_SCHEMA, level_word, text_at, value_at, wire_word},
     text::{inline_code, inline_text, table_code},
     yaml::Frontmatter,
@@ -96,39 +96,28 @@ const REASON_KEYS: &[&str] = &[
     "resolution_reason",
 ];
 
-/// One planned view note, and its native Base when the policy plans one.
+/// One planned view note.
 pub(crate) struct ViewNote {
     pub name: &'static str,
     pub path: PlanPath,
     pub rows: usize,
     pub content: String,
-    pub base: Option<(PlanPath, String)>,
 }
 
-/// The view notes of one case, in [`VIEWS`] order. When the view policy
-/// allows every Base feature, each view that has a Base spec
-/// ([`bases::spec`]) also plans its Base, and its note says so.
+/// The view notes of one case, in [`VIEWS`] order.
 pub(crate) fn plan(notes: &NoteContext<'_>) -> Result<Vec<ViewNote>, RenderError> {
     let views = Views::new(notes)?;
     let case_id = notes.case().case_id();
     let mut planned = Vec::new();
     for &(name, slug) in VIEWS {
-        let Some(mut body) = views.body(slug)? else {
+        let Some(body) = views.body(slug)? else {
             continue;
-        };
-        let base = match bases::spec(slug).filter(|_| notes.policy().allows_all(bases::FEATURES)) {
-            Some(spec) => {
-                body.text.push_str(&base_paragraph(name, slug));
-                Some(bases::plan(case_id, name, spec)?)
-            }
-            None => None,
         };
         planned.push(ViewNote {
             name,
             path: layout::case_view(case_id, name)?,
             rows: body.rows,
             content: views.note(name, slug, &body)?,
-            base,
         });
     }
     Ok(planned)
@@ -138,23 +127,6 @@ pub(crate) fn plan(notes: &NoteContext<'_>) -> Result<Vec<ViewNote>, RenderError
 /// notes, so a Base can list the same rows.
 pub(crate) const FRONTIER_NOTES: &str = "Records named by an open gap";
 pub(crate) const TIMELINE_NOTES: &str = "Latest revision of each record";
-
-/// The paragraph a view note ends with when its Base is planned.
-fn base_paragraph(name: &str, slug: &str) -> String {
-    let rows = match slug {
-        "frontier" => format!("the notes in the table under {FRONTIER_NOTES:?}"),
-        "timeline" => format!("the notes in the table under {TIMELINE_NOTES:?}"),
-        _ => "the same rows as the table above".to_owned(),
-    };
-    format!(
-        "\n## Native Base\n\n{} beside this note lists {rows}, read from note properties and \
-         filtered by this case's exact ID. It needs a viewer release that the compatibility \
-         profile supports; this note does not. Editing a cell in the Base changes that note's \
-         properties, which is drift: the edited note is left in place, no longer updated, and \
-         the edit is not recorded. Editing the Base file itself is drift too.\n",
-        inline_code(&format!("{name}.base"))
-    )
-}
 
 /// A view's text after the shared opening, and its row count.
 struct Body {

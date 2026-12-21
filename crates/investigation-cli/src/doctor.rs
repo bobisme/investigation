@@ -5,8 +5,8 @@
 //! constants, capture support from [`CaptureCapabilities::current`], selector
 //! validation from [`SELECTOR_SUPPORT`], bounds from [`LIMITS`] and [`EXPANSION`], filesystem
 //! support from [`FilesystemInfo::support`], index, staging and lock state
-//! from [`Store::check`], archive pins from [`Store::archive_pin_status`]
-//! and vault state from [`vault_status`]. Doctor writes
+//! from [`Store::check`] and archive pins from [`Store::archive_pin_status`].
+//! Doctor writes
 //! nothing, probes no external tool and sends nothing anywhere. A refused or
 //! broken workspace is a finding, not a failure, so the report always
 //! arrives; each finding names its repair.
@@ -30,11 +30,6 @@ use investigation_core::{
     wire::{ErrorCode, Failure, ResponseVersion},
 };
 use investigation_recording::{CAPABILITIES_VERSION, CaptureCapabilities};
-use investigation_render::{
-    Generation, MANIFEST_VERSION, RENDERER_VERSION, VaultState, VerifiedSnapshot,
-    compat::{Profile, Tier},
-    vault_status, working_policy,
-};
 use investigation_store::{
     Store, Workspace,
     import_paths::{ImportErrorKind, ImportRoot},
@@ -58,15 +53,12 @@ use crate::{Global, Output, display_argv, scope_argv};
 
 pub(crate) const AFTER_HELP: &str = "\
 doctor reports versions, capabilities, enforced limits, filesystem support and
-the selected workspace's index, staging, lock, archive pin and vault state.
+the selected workspace's index, staging, lock and archive pin state.
 Each finding
 names a repair. It writes nothing, probes no external tool and uploads nothing;
 a workspace it cannot use is reported as a finding with exit status 0.
---viewer-release RELEASE adds how the bundled viewer compatibility profile
-resolves a release you state (doctor never probes a viewer to find it).
 Examples:
   investigation workspace doctor
-  investigation workspace doctor --viewer-release 1.15.1
   investigation workspace doctor bundle --preview";
 
 const BUNDLE_HELP: &str = "\
@@ -79,9 +71,6 @@ Example: investigation workspace doctor bundle --preview";
 pub(crate) struct Args {
     #[command(subcommand)]
     command: Option<DoctorCommand>,
-    /// Also report how the bundled viewer compatibility profile resolves this stated release.
-    #[arg(long, value_name = "RELEASE")]
-    viewer_release: Option<String>,
 }
 
 #[derive(clap::Subcommand)]
@@ -156,10 +145,7 @@ struct Report {
 }
 
 pub(crate) fn run(args: Args, global: &Global) -> Result<Output, Failure> {
-    let mut report = diagnose(global, &NativeFilesystemDetector)?;
-    if let Some(release) = &args.viewer_release {
-        report.value["viewer"] = viewer_compat(release);
-    }
+    let report = diagnose(global, &NativeFilesystemDetector)?;
     match args.command {
         None => Ok(doctor_output(report)),
         Some(DoctorCommand::Bundle { preview }) => {
@@ -247,57 +233,13 @@ fn diagnose(global: &Global, detector: &dyn FilesystemDetector) -> Result<Report
     })
 }
 
-/// How the bundled compatibility profile resolves a viewer release the caller
-/// states: the profile's pinned release and range, and the optional features
-/// that release would allow. Pure; nothing contacts a viewer.
-pub(crate) fn viewer_compat(stated: &str) -> Value {
-    let profile = Profile::bundled();
-    let resolved = profile.resolve(Some(stated));
-    let optional: Vec<&str> = profile
-        .features
-        .iter()
-        .filter(|feature| feature.tier == Tier::Optional)
-        .map(|feature| feature.id.as_str())
-        .collect();
-    let level = if resolved.release.is_some() {
-        "optional"
-    } else {
-        "baseline"
-    };
-    json!({
-        "stated_release": stated,
-        "profile": {
-            "schema": profile.schema,
-            "revision": profile.profile_revision,
-            "pinned_release": profile.pinned_release.version,
-            "verification": profile.pinned_release.verification,
-            "supported_range": {
-                "min": profile.supported_range.min,
-                "max": profile.supported_range.max,
-            },
-        },
-        "resolved_release": resolved.release,
-        "level": level,
-        "allowed": resolved.optional,
-        "withheld": optional
-            .iter()
-            .filter(|id| !resolved.optional.contains(**id))
-            .collect::<Vec<_>>(),
-        "reason": if resolved.release.is_some() {
-            "inside the supported range: the optional features allowed are listed"
-        } else {
-            "absent, unparseable or outside the supported range: plain Markdown only"
-        },
-    })
-}
-
 /// What doctor cannot establish from a read in this environment.
 const NOT_CHECKED: &[&str] = &[
     "power-loss durability: doctor writes nothing, so publication and sync are not exercised; docs/support-matrix.md lists the tested configurations",
     "no-replace rename and directory sync on this mount are not probed; init and the first write fail closed if they are missing",
     "cloud synchronization: a sync agent over a local directory cannot be detected",
     "cache-loss crash qualification runs only in the explicit LazyFS test harness",
-    "external tools and viewers are never probed",
+    "external tools are never probed",
 ];
 
 /// The bounds this build enforces; `integration inspect` reports the same.
@@ -332,8 +274,6 @@ pub(crate) fn versions() -> Value {
         "record_family": RECORD_FAMILY,
         "journal_event": EVENT_VERSION,
         "index_schema": INDEX_USER_VERSION,
-        "vault_renderer": RENDERER_VERSION,
-        "render_manifest": MANIFEST_VERSION,
         "freshness_rules": FRESHNESS_RULES_VERSION,
         "gap_rules": GAP_RULE_VERSION,
         "next_rules": NEXT_RULE_VERSION,
@@ -501,7 +441,6 @@ fn workspace_health(
         roots.into_iter().map(|root| (root, "<IMPORT_ROOT>")),
     );
     let import_roots = import_roots(&workspace, findings);
-    let vault_enabled = workspace.config().vault_policy.enabled;
     let workspace_id = workspace.id();
     let mut store = Store::open(workspace);
     let mut value = json!({
@@ -572,11 +511,6 @@ fn workspace_health(
             );
         }
     }
-    value["vault"] = if vault_enabled {
-        vault(&mut store, findings)
-    } else {
-        json!({"enabled": false})
-    };
     for finding in findings.iter_mut() {
         if let Some(argv) = &mut finding.repair.argv {
             scope_argv(store.workspace(), argv);
@@ -767,81 +701,6 @@ fn age_text(recorded_at: Option<i64>, now: i64) -> String {
     }
 }
 
-fn vault(store: &mut Store, findings: &mut Vec<Finding>) -> Value {
-    let status = match vault_status(store.workspace()) {
-        Ok(status) => status,
-        Err(error) => {
-            findings.push(
-                Finding::new(
-                    Severity::Warning,
-                    "VAULT_UNREADABLE",
-                    error.to_string(),
-                    "Inspect the vault state; render again to rebuild its manifest.",
-                )
-                .argv(argv(&["vault", "status"])),
-            );
-            return json!({"enabled": true, "state": null});
-        }
-    };
-    let Ok(snapshot) = VerifiedSnapshot::read(store) else {
-        return json!({"enabled": true, "state": status.state.as_str()});
-    };
-    let current = Generation::new(
-        RENDERER_VERSION,
-        &snapshot,
-        &working_policy(store.workspace()),
-    );
-    let is_current = status.is_current(&current);
-    let has_cases = !current.heads().is_empty();
-    let freshness = match (&status.state, is_current) {
-        (_, true) => "current",
-        (VaultState::Unrendered, false) => "unrendered",
-        (_, false) => "stale",
-    };
-    match &status.state {
-        VaultState::Updating { .. } => {}
-        VaultState::Partial { reason, .. } => findings.push(
-            Finding::new(
-                Severity::Warning,
-                "VAULT_PARTIAL",
-                format!("The vault mixes render generations: {reason}."),
-                "Render again to complete the generation; canonical state is unaffected.",
-            )
-            .argv(argv(&["vault", "render"])),
-        ),
-        _ if !is_current && has_cases => findings.push(
-            Finding::new(
-                Severity::Warning,
-                "VAULT_STALE",
-                "The vault does not show the current verified snapshot.",
-                "Render the vault from the current snapshot; canonical reads are unaffected.",
-            )
-            .argv(argv(&["vault", "render"])),
-        ),
-        _ => {}
-    }
-    if !status.drift.is_empty() {
-        findings.push(
-            Finding::new(
-                Severity::Warning,
-                "VAULT_DRIFT",
-                format!(
-                    "{} generated vault file(s) were changed outside the renderer and are left as found.",
-                    status.drift.len()
-                ),
-                "List the drifted files and where each withheld version is kept.",
-            )
-            .argv(argv(&["vault", "conflicts"])),
-        );
-    }
-    json!({
-        "enabled": true,
-        "state": status.state.as_str(),
-        "freshness": freshness,
-        "drift": status.drift.len(),
-    })
-}
-
 fn summary(findings: &[Finding]) -> Value {
     let count = |severity| {
         findings
@@ -906,26 +765,6 @@ fn doctor_output(report: Report) -> Output {
                 pins["live"], pins["stale"]
             ));
         }
-        if let Some(state) = workspace["vault"]["state"].as_str() {
-            text.push_str(&format!(
-                "\nvault  {state}  {}",
-                workspace["vault"]["freshness"].as_str().unwrap_or("")
-            ));
-        }
-    }
-    if let Some(viewer) = value.get("viewer") {
-        text.push_str(&format!(
-            "\nviewer release  {}  {}  ({} optional feature(s); profile {}..{})",
-            viewer["stated_release"].as_str().unwrap_or(""),
-            viewer["level"].as_str().unwrap_or(""),
-            viewer["allowed"].as_array().map_or(0, Vec::len),
-            viewer["profile"]["supported_range"]["min"]
-                .as_str()
-                .unwrap_or(""),
-            viewer["profile"]["supported_range"]["max"]
-                .as_str()
-                .unwrap_or(""),
-        ));
     }
     for finding in &findings {
         text.push_str(&format!(
@@ -973,7 +812,7 @@ fn bundle_preview(report: Report) -> Output {
         {"category": "local_paths", "reason": "the workspace location, the working directory, the home directory, import roots and every other absolute local path are replaced with markers"},
         {"category": "artifact_paths_and_names", "reason": "artifact names, source paths and locators stay out"},
         {"category": "journal_and_blobs", "reason": "canonical events and blobs carry recorded content"},
-        {"category": "index_and_vault", "reason": "the disposable index and vault notes hold record text"},
+        {"category": "index", "reason": "the disposable index holds record text"},
     ]);
     let markers: Vec<_> = private_paths
         .iter()
@@ -981,7 +820,7 @@ fn bundle_preview(report: Report) -> Output {
         .chain([ELIDED])
         .collect();
     let text = format!(
-        "bundle preview  nothing written, nothing sent\ninclude  doctor.json  redacted doctor report ({} finding(s))\nexclude  evidence content, credentials, local paths, artifact names, journal, blobs, index, vault",
+        "bundle preview  nothing written, nothing sent\ninclude  doctor.json  redacted doctor report ({} finding(s))\nexclude  evidence content, credentials, local paths, artifact names, journal, blobs, index",
         value["findings"].as_array().map_or(0, Vec::len),
     );
     Output::success(

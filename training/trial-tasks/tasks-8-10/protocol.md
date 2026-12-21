@@ -45,7 +45,7 @@ python3 scripts/trial-tasks-8-10.py grade OUT --bin BIN --calls OUT/calls.jsonl 
 python3 scripts/trial-tasks-8-10.py self-check --bin BIN [INSTANCE ...]
 ```
 
-`setup` writes `OUT/work` (mount it as the participant's `/work`), `OUT/prompt.txt` and `OUT/evaluator` (the instance, its key and the baseline). Never mount `OUT/evaluator` into a run. In the `inv` arm the workspace is `/work/casework`. In the task 8 `notes` arm, `/work/notes` holds the Markdown vault rendered from the same case and `/work` holds the same source files, with no workspace and no binary.
+`setup` writes `OUT/work` (mount it as the participant's `/work`), `OUT/prompt.txt` and `OUT/evaluator` (the instance, its key and the baseline). Never mount `OUT/evaluator` into a run. In the `inv` arm the workspace is `/work/casework`. In the task 8 `notes` arm, `/work/notes` holds the case report (`export --kind case-report`, internal audience) of the same case; before ADR 0043 removed the Markdown vault it held the vault's case folder. `/work` holds the same source files, with no workspace and no binary.
 
 `grade` reads the journal of `OUT/work/casework` and the setup baseline. It prints one JSON object: `checks` (each `pass` and `detail`), `passed`, `measures` and a `rubric_packet` for graders. `ANSWER.json` is a normalized A-gate row, `{"answer": {"answer", "limitation", "next"}, "citations": {DOCUMENT: [LINES]}}`, after the A-gate citation normalization. The call log has one JSON object per line: `{"argv", "stdout_bytes"}` for each CLI invocation and `{"file", "bytes"}` for bytes another process read from a file under `/work`. `calls` derives it from the A-gate participant trace.
 

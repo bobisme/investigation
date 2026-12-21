@@ -1,8 +1,8 @@
 //! `demo PATH --scenario NAME`: a reproducible tutorial workspace.
 //!
 //! A scenario is one of the checked-in fixture workspaces under
-//! `fixtures/vault-goldens/`, built by the scenario proofs
-//! (`scripts/vault-goldens.py --rebuild-workspaces`) and embedded by
+//! `fixtures/scenarios/`, built by the scenario proofs
+//! (`scripts/scenario-fixtures.py`) and embedded by
 //! `build.rs`. `demo` does not copy their files: it creates a new workspace
 //! and submits each committed transaction again, in commit order, through the
 //! same store entry points `record` and `ingest` use. A replay seam
@@ -63,7 +63,7 @@ pub(crate) const SCENARIOS: [Scenario; 4] = [
     Scenario {
         name: "debug",
         title: "intermittent request timeout (plan §17.1)",
-        fixture: "fixtures/vault-goldens/scenario-a",
+        fixture: "fixtures/scenarios/scenario-a",
         files: fixtures::SCENARIO_A,
         seed: 0x5eed_0a17,
         operation: "retrospective.record",
@@ -73,7 +73,7 @@ pub(crate) const SCENARIOS: [Scenario; 4] = [
     Scenario {
         name: "performance",
         title: "p99 latency regression (plan §17.2)",
-        fixture: "fixtures/vault-goldens/scenario-b",
+        fixture: "fixtures/scenarios/scenario-b",
         files: fixtures::SCENARIO_B,
         seed: 0x5eed_0b17,
         operation: "retrospective.record",
@@ -83,7 +83,7 @@ pub(crate) const SCENARIOS: [Scenario; 4] = [
     Scenario {
         name: "research",
         title: "contradictory source research (plan §17.4)",
-        fixture: "fixtures/vault-goldens/scenario-d",
+        fixture: "fixtures/scenarios/scenario-d",
         files: fixtures::SCENARIO_D,
         seed: 0x5eed_0d17,
         operation: "retrospective.record",
@@ -93,7 +93,7 @@ pub(crate) const SCENARIOS: [Scenario; 4] = [
     Scenario {
         name: "choice",
         title: "architecture choice (plan §17.3)",
-        fixture: "fixtures/vault-goldens/scenario-c",
+        fixture: "fixtures/scenarios/scenario-c",
         files: fixtures::SCENARIO_C,
         seed: 0x5eed_0c17,
         operation: "comparison.add",
@@ -142,7 +142,6 @@ pub(crate) fn tutorial(path: &str, scenario: &Scenario) -> Vec<Vec<String>> {
         at(&["schema", scenario.operation]),
         at(&["next"]),
         at(&["workspace", "check"]),
-        at(&["vault", "render"]),
         at(&[
             "export",
             "--kind",
@@ -179,7 +178,7 @@ Scenarios:
         text.push_str(&format!("  {}\n", display_argv(argv)));
     }
     text.push_str(
-        "Every step after demo reads, or writes only the owned vault or a new export;\n\
+        "Every step after demo reads, or writes only a new export;\n\
          none records, validates or promotes anything.\n\n",
     );
     text.push_str(&format!("Next: {}", display_argv(&steps[1])));
@@ -322,11 +321,11 @@ mod tests {
     }
 
     /// No tutorial step after `demo` can record, validate or promote
-    /// anything: each is a read, or writes only the owned vault projection or
-    /// a new export directory, neither of which changes canonical state.
+    /// anything: each is a read, or writes only a new export directory, which
+    /// does not change canonical state.
     #[test]
     fn no_tutorial_step_is_a_domain_write() {
-        let owned_outputs = ["vault render", "export"];
+        let owned_outputs = ["export"];
         let commands = crate::help_teach::command_tree();
         for scenario in &SCENARIOS {
             for argv in &tutorial("./demo-case", scenario)[1..] {

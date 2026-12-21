@@ -16,6 +16,7 @@ These merged after the audited binary (`8093f95f`):
 - `5f29e583` (bn-3dy5): the document checks read the documents embedded when the test binary was built. The flake behind [G1] and [G11] was a newer document paired with an older binary.
 - `f34cab6e` (bn-1wre, finding F1): a stale live outcome now ranks right behind the leading one, so a tight brief budget cuts current outcomes first. Drill 2 passes at every workspace path length from 20 to 141 bytes.
 - `9e1aec0e` (bn-1znz, finding F2): the Milestone B proof is green again ([report](2026-11-24-milestone-b-proof.json), run on `47770e26`): 16/16 steps, and 1,477 of 1,477 tests in a cleared environment without network. Its neutrality scan is now `just neutrality`, part of `just check`.
+- bn-2ter ([ADR 0043](../../docs/adr/0043-remove-the-markdown-vault-projection.md)) removes the Markdown vault projection: the `vault` commands, `vault obsidian-setup` and `export --kind review-vault`. `investigation web` and `export --kind web` are the human surface. The vault items below are kept as the audit recorded them and no longer describe this build; audit rows [V1]-[V11], [V14] and [V15] lapse with the feature.
 
 ## Demonstrated
 
@@ -96,11 +97,11 @@ These merged after the audited binary (`8093f95f`):
   - `raw_file_hardening.rs`.
 
   Rows [P14]-[P17], [I6], [Y13].
-- **A full workspace archive restored in a clean root has the same state, the same evidence digests and the same vault.** A restore killed at any step finishes with `--resume` from its own marked staging. Evidence: `clean_restore.rs::a_full_archive_restored_in_a_clean_root_has_the_same_state_digests_and_vault`; `archive_restore.rs`; `restore_kill.rs`, which merged after the audited binary. Row [P18]: Linux only.
+- **A full workspace archive restored in a clean root has the same state, the same evidence digests and, before ADR 0043, the same vault.** A restore killed at any step finishes with `--resume` from its own marked staging. Evidence: `clean_restore.rs::a_full_archive_restored_in_a_clean_root_has_the_same_state_and_digests`; `archive_restore.rs`; `restore_kill.rs`, which merged after the audited binary. Row [P18]: Linux only.
 
 ### Casebook and exports
 
-- **The vault is plain Markdown with native Bases and Canvas.**
+- **Removed since the audit (ADR 0043): the vault is plain Markdown with native Bases and Canvas.**
   - It needs no community plugin or viewer installed to render.
   - Identical snapshots give identical bytes.
   - Title changes keep file names and links.
@@ -116,7 +117,7 @@ These merged after the audited binary (`8093f95f`):
 - **The shipped crates import no named producer and start no process or socket.** No named tool or security concept is required by default help, the schemas or a fresh workspace. Evidence:
   - `scripts/check-producer-imports.py` ([report](2026-11-24-gap-audit/producer-imports.json));
   - `scripts/check-boundaries.py` (`just boundaries`);
-  - `scripts/check-neutrality.py` (`just neutrality`), which reports its two plan-cited allowances: the `obsidian` subcommand line and the plan's "completeness and security guarantees" phrase.
+  - `scripts/check-neutrality.py` (`just neutrality`), which reports its plan-cited allowance, the plan's "completeness and security guarantees" phrase. The audited binary had a second, the `obsidian` subcommand line, which ADR 0043 removed.
 
   Rows [G7], [B2], [B3], [C12]. The audit recorded [X3] as open (F2); it is green since `9e1aec0e`.
 - **The whole test suite passes offline, in a cleared environment with only `python3` and `openssl` on `PATH`.** `openssl` seals the release-trial bundle. Evidence: [Milestone B proof](2026-11-24-milestone-b-proof.json); the CI offline job. The audit recorded [N10] as limited (F1, F2); it is green since `9e1aec0e`.
@@ -146,7 +147,7 @@ Each of these works within the stated limit and no further.
   - Writer crashes are simulated with the in-memory crash model or injected errors. No test SIGKILLs a committing writer; the real SIGKILL test covers restore only.
   - The real-filesystem test covers three publication points, and its LazyFS variant is ignored in the normal suite.
   - LazyFS 0.3.1 passed the three journal cache-loss boundaries in a QEMU guest on 2026-11-22.
-  - Batched vault publication (PERF.10) is checked against a power-loss model, not against LazyFS or dm-flakey ([ADR 0012](../../docs/adr/0012-batched-vault-durability.md)); bn-1i3a tracks that qualification.
+  - Batched vault publication (PERF.10) is checked against a power-loss model, not against LazyFS or dm-flakey ([ADR 0012](../../docs/adr/0012-batched-vault-durability.md)); bn-1i3a tracked that qualification; ADR 0043 removed the vault and its batched publication.
   - An injected fsync error is not a kernel EIO.
 
   Rows [P1], [P8], [P9], [P19], [C6].
@@ -154,13 +155,13 @@ Each of these works within the stated limit and no further.
   - No test races a promotion against a retraction or a criterion change [P5].
   - There is no end-to-end test of a late criterion turning an accepted basis `needs_review` [P6].
   - No test asserts that an error is itself size-bounded [P11], [B11].
-- **The vault was never opened in the viewer.**
+- **Removed since the audit (ADR 0043): the vault was never opened in the viewer.**
   - Bases and Canvas get syntax and filter checks only, against the viewer's documentation.
   - Inert hostile text is judged by a CommonMark parse.
   - Nobody has judged the vault useful with plugins disabled, or read a review copy offline or on a phone.
 
   Rows [V1], [V4], [V11], [V14], [B15]; bn-3d9f, bn-3ijp.
-- **`investigation vault obsidian-setup` previews or applies two named native settings.** It has no uninstall or revert, and applying into a custom configuration folder is untested (preview only) [V15]. No companion exists [V10].
+- **Removed since the audit (ADR 0043): the viewer-settings subcommand previewed or applied two named native settings.** It had no uninstall or revert, and applying into a custom configuration folder was untested (preview only) [V15]. No companion exists [V10].
 - **Export audience policy: audit row [V13] is open.**
   - The leak tests pass.
   - The derived-title leak the audit names (bn-31an) is closed, with `export_policy.rs::a_withheld_option_title_never_reaches_a_report_through_a_decision_title`.
@@ -196,7 +197,7 @@ These audit rows are open, and nothing in this build claims them.
 
 - **Deferred, not in this build:** the [deferred-feature register](../../docs/deferred.md) lists each item with its reason and entry condition: plan §22, and the deferrals of plan revision 4.1 and §19.3. In particular:
   - The MCP frontend (W13) is owner-deferred outside every milestone (plan §9.7, §19.3). This binary has no `mcp` command and refuses one as unrecognized, committing nothing [G3].
-  - The optional Obsidian companion plugin (W15) and the W16 items (local action claims, SDK conveniences, pack-authoring docs, portability) are Milestone D. Each waits for the human gate or a demonstrated need.
+  - The optional viewer companion plugin (W15) is withdrawn with the vault (ADR 0043). The W16 items (local action claims, SDK conveniences, pack-authoring docs, portability) are Milestone D. Each waits for the human gate or a demonstrated need.
   - Also deferred: distributed multiwriter sync, event-text physical purge, receipt signature verification, selector and receipt exporters, PDF export, semantic embeddings, typed `causal_role` tags, and a recovery archive that includes unfinalized capture staging.
 - **Planned before the release (Milestone C):** the open rows above, plus:
   - the viewer checks of Bases, Canvas and previews (bn-3d9f);

@@ -2,7 +2,7 @@
 name: investigation
 description: Use the local investigation CLI to explain failures, compare measurements or options, and hand off evidence-backed cases. Skip one-shot lookups and ordinary coding tasks.
 ---
-<!-- inv.agent-instructions.v30 -->
+<!-- inv.agent-instructions.v31 -->
 # Investigation
 
 Offline help: `investigation docs tldr` by task; `investigation docs agents`

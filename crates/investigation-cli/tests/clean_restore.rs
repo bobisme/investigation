@@ -13,12 +13,12 @@
 //! and the original archive are renamed and made unreadable, so nothing can
 //! reach them by an absolute path.
 //!
-//! In the clean root: `archive verify`, `archive restore`, `check`, `repair
-//! index` and `vault render`; then an old command retried returns
+//! In the clean root: `archive verify`, `archive restore`, `check` and
+//! `repair index`; then an old command retried returns
 //! `already_committed` with the original IDs, the expired references refuse
 //! reads, and the reference-only artifact is still external. The restored
 //! workspace then has the source's case states and receipts, retained blob
-//! digests, effective dispositions and rendered owned vault bytes.
+//! digests and effective dispositions.
 //!
 //! `INVESTIGATION_CLEAN_ROOT=bwrap` makes the bubblewrap mode mandatory and
 //! `INVESTIGATION_CLEAN_ROOT=env` forces the fallback. The mode that ran is
@@ -63,12 +63,11 @@ fn combined(root: &Path, inputs: &Path) -> PathBuf {
     let workspace = root.join("source");
     let (exit, value) = run(root, &["init", workspace.to_str().unwrap()]);
     assert_eq!(exit, 0, "{value}");
-    // One config for every scenario: Scenario A's (the stated viewer
-    // release), plus an import root outside the workspace by absolute path,
-    // which the clean root never has.
+    // One config for every scenario: Scenario A's (with the legacy vault
+    // settings it was recorded with, ADR 0043), plus an import root outside
+    // the workspace by absolute path, which the clean root never has.
     let config = fs::read_to_string(
-        fixtures::repository()
-            .join("fixtures/vault-goldens/scenario-a/workspace/investigation.toml"),
+        fixtures::repository().join("fixtures/scenarios/scenario-a/investigation.toml"),
     )
     .unwrap()
     .replace(
@@ -78,9 +77,8 @@ fn combined(root: &Path, inputs: &Path) -> PathBuf {
     fs::write(workspace.join("investigation.toml"), config).unwrap();
     for (seed, scenario) in (0x5eed_1117_u64..).zip(SCENARIOS) {
         let fixture_root = fixtures::repository()
-            .join("fixtures/vault-goldens")
-            .join(scenario)
-            .join("workspace");
+            .join("fixtures/scenarios")
+            .join(scenario);
         let owned: Vec<(String, Vec<u8>)> = restore::files(&fixture_root, &[])
             .into_iter()
             .filter(|(path, _)| !path.ends_with('/'))
@@ -353,7 +351,6 @@ struct Facts {
     journal: BTreeMap<String, Vec<u8>>,
     blobs: Vec<String>,
     dispositions: BTreeMap<String, Value>,
-    vault: BTreeMap<String, Vec<u8>>,
     marker: Value,
 }
 
@@ -363,7 +360,6 @@ fn facts(workspace: &Path) -> Facts {
         journal: restore::files(&workspace.join("state/cases"), &[]),
         blobs: blobs(workspace),
         dispositions: dispositions(workspace),
-        vault: fixtures::owned(&workspace.join("vault")),
         marker: restore::marker(workspace),
     }
 }
@@ -571,7 +567,7 @@ impl Drop for Hidden {
 }
 
 #[test]
-fn a_full_archive_restored_in_a_clean_root_has_the_same_state_digests_and_vault() {
+fn a_full_archive_restored_in_a_clean_root_has_the_same_state_and_digests() {
     let started = Instant::now();
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
@@ -600,7 +596,6 @@ fn a_full_archive_restored_in_a_clean_root_has_the_same_state_digests_and_vault(
     // Scenario D holds one reference-only artifact; this is the second.
     assert_eq!(source_check["reference_only_artifacts"], 2);
     assert!(source_check["reclaimed_blobs"].as_u64().unwrap() >= 1);
-    ok(&origin, &at(&workspace, &["vault", "render"]), None);
     let out = origin.join("archive");
     let archived = archive(&origin, &workspace, &out);
     assert_eq!(archived["cases"].as_array().unwrap().len(), cases);
@@ -612,7 +607,6 @@ fn a_full_archive_restored_in_a_clean_root_has_the_same_state_digests_and_vault(
             .blobs
             .contains(&hash_bytes(CAPTURED).as_str().to_owned())
     );
-    assert!(!source.vault.is_empty());
     assert!(source.journal.len() > cases);
     // Both expired references already refuse reads in the source.
     let source_refusals: Vec<Value> = [&extras.reclaimed, &extras.expired]
@@ -679,8 +673,6 @@ fn a_full_archive_restored_in_a_clean_root_has_the_same_state_digests_and_vault(
     );
     let (exit, repaired) = clean.run(&within(&restored, &["workspace", "repair", "index"]), None);
     assert_eq!(exit, 0, "{repaired}");
-    let (exit, rendered) = clean.run(&within(&restored, &["vault", "render"]), None);
-    assert_eq!(exit, 0, "{rendered}");
 
     // An old command retried returns its original receipt: ingest and record.
     let (exit, retried) = clean.run(
@@ -750,7 +742,7 @@ fn a_full_archive_restored_in_a_clean_root_has_the_same_state_digests_and_vault(
     let restored_at = clean.host.join("work/restored");
     assert!(!restored_at.to_str().unwrap().contains(source_path));
 
-    // Same states and receipts, digests, dispositions and owned vault bytes.
+    // Same states and receipts, digests and dispositions.
     let after = facts(&restored_at);
     assert_eq!(after.replayed, source.replayed);
     assert!(after.journal == source.journal, "the journal bytes differ");
@@ -766,13 +758,6 @@ fn a_full_archive_restored_in_a_clean_root_has_the_same_state_digests_and_vault(
     assert_eq!(after.blobs, retained);
     assert_eq!(after.dispositions, source.dispositions);
     assert_eq!(after.marker, source.marker);
-    assert_eq!(
-        after.vault.keys().collect::<Vec<_>>(),
-        source.vault.keys().collect::<Vec<_>>()
-    );
-    for (path, bytes) in &source.vault {
-        assert!(after.vault[path] == *bytes, "vault {path} differs");
-    }
     drop(hidden);
     report(&format!(
         "clean restore: {cases} cases, {} blobs, source built in {built:?}, total {:?}",

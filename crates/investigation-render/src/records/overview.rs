@@ -1736,9 +1736,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::{
-        Audience, CaseRenderer, RenderPlan, VaultRenderer, VerifiedSnapshot, ViewPolicy, layout,
-    };
+    use crate::{Audience, RenderPlan, VerifiedSnapshot, ViewPolicy, layout, render};
 
     const TIME: &str = "2026-11-21T22:00:00.000Z";
 
@@ -1795,7 +1793,7 @@ mod tests {
         };
         let snapshot =
             VerifiedSnapshot::from_states(id(Kind::Workspace, 9), vec![(head, state.clone())]);
-        let plan: RenderPlan = VaultRenderer.render(&snapshot, policy).unwrap();
+        let plan: RenderPlan = render(&snapshot, policy).unwrap();
         let path = layout::case_overview(id(Kind::Case, 1)).unwrap();
         String::from_utf8(plan.entry(path.as_str()).unwrap().content().to_vec()).unwrap()
     }

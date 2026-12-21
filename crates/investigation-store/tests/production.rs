@@ -86,7 +86,7 @@ fn record_worker() {
 fn processes_serialize_additions_and_recover_the_original_receipt() {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    let workspace = Workspace::init(&root, false).unwrap();
+    let workspace = Workspace::init(&root).unwrap();
     let first = create("case-1", "Production path fixture");
     let child_result = finish(child(&root, "initial", &first), &root, "initial");
     let receipt: Receipt = serde_json::from_value(child_result).unwrap();
@@ -160,7 +160,7 @@ fn processes_serialize_additions_and_recover_the_original_receipt() {
 fn a_writer_waits_out_a_commit_that_holds_the_lock_past_the_old_two_second_limit() {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    let mut store = Store::open(Workspace::init(&root, false).unwrap());
+    let mut store = Store::open(Workspace::init(&root).unwrap());
     let case = submit(&mut store, &create("initial", "Slow holder"))
         .unwrap()
         .created[0]
@@ -191,7 +191,7 @@ fn a_writer_waits_out_a_commit_that_holds_the_lock_past_the_old_two_second_limit
 fn competing_processes_return_the_winning_revision_and_bounded_diff() {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    let mut store = Store::open(Workspace::init(&root, false).unwrap());
+    let mut store = Store::open(Workspace::init(&root).unwrap());
     let case = submit(&mut store, &create("initial", "Original scope"))
         .unwrap()
         .created[0]
@@ -241,7 +241,7 @@ fn competing_processes_return_the_winning_revision_and_bounded_diff() {
 fn index_failure_after_publication_preserves_the_commit() {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    let mut store = Store::open(Workspace::init(&root, false).unwrap());
+    let mut store = Store::open(Workspace::init(&root).unwrap());
     let database = root.join("cache/index.sqlite");
     fs::create_dir(&database).unwrap();
     let receipt = submit(&mut store, &create("commit-with-warning", "Index recovery")).unwrap();
@@ -270,7 +270,7 @@ fn index_failure_after_publication_preserves_the_commit() {
 fn replay_reports_duplicate_sequences_and_unknown_versions_in_place() {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    let mut store = Store::open(Workspace::init(&root, false).unwrap());
+    let mut store = Store::open(Workspace::init(&root).unwrap());
     let receipt = submit(&mut store, &create("original", "Integrity check fixture")).unwrap();
     let id = receipt.created[0].id;
     let events = root.join("state/cases").join(id.to_string()).join("events");
@@ -360,7 +360,7 @@ fn a_pre_release_v0_alpha_event_is_refused_as_an_unsupported_version() {
     // ADR 0026 retired the v0-alpha event upcast: nothing released wrote one.
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    let mut store = Store::open(Workspace::init(&root, false).unwrap());
+    let mut store = Store::open(Workspace::init(&root).unwrap());
     let receipt = submit(&mut store, &create("legacy", "Read a legacy envelope")).unwrap();
     let id = receipt.created[0].id;
     let first = root

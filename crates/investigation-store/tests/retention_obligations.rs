@@ -26,7 +26,7 @@ fn open(root: &Path) -> Store {
 /// A workspace with one case retaining one file: (root, case, digest).
 fn workspace(temporary: &tempfile::TempDir) -> (std::path::PathBuf, Id, Digest) {
     let root = temporary.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let config = root.join("investigation.toml");
     let contents = fs::read_to_string(&config).unwrap();
     fs::write(

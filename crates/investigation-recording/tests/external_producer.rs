@@ -174,7 +174,7 @@ fn workspace() -> (tempfile::TempDir, PathBuf) {
     let root = temporary.path().join("workspace");
     let outputs = temporary.path().join("outputs");
     fs::create_dir(&outputs).unwrap();
-    investigation_store::Workspace::init(&root, false).unwrap();
+    investigation_store::Workspace::init(&root).unwrap();
     let config = root.join("investigation.toml");
     let contents = fs::read_to_string(&config).unwrap();
     fs::write(

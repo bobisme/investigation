@@ -11,8 +11,8 @@ use super::{CONFIG_FILE, Workspace, WorkspaceError, ensure_regular_file, read_te
 pub const CONFIG_FILE_NAME: &str = CONFIG_FILE;
 
 impl Workspace {
-    /// Dotted keys the settings file states: top-level keys, the keys of the
-    /// `vault_policy` table and the names under `extensions`.
+    /// Dotted keys the settings file states: top-level keys and the names
+    /// under `extensions`.
     pub fn stated_config_keys(&self) -> Result<BTreeSet<String>, WorkspaceError> {
         let path = self.root.join(CONFIG_FILE);
         ensure_regular_file(&path)?;
@@ -21,7 +21,7 @@ impl Workspace {
         let mut keys = BTreeSet::new();
         for (key, value) in &value {
             keys.insert(key.clone());
-            if matches!(key.as_str(), "vault_policy" | "extensions")
+            if key == "extensions"
                 && let Some(table) = value.as_table()
             {
                 keys.extend(table.keys().map(|inner| format!("{key}.{inner}")));

@@ -7,7 +7,7 @@
 The driver exports the committed tree (`git archive HEAD`) to a new temporary directory
 and runs every check from that copy, so uncommitted files cannot change the result. It
 compiles the test executables in the copy, then installs BIN at the path they were
-compiled against, so the Rust tests, the scenario scripts and the vault renders run the
+compiled against, so the Rust tests and the scenario scripts run the
 same bytes. It runs the tests and scripts with a cleared environment: PATH holds only
 python3 and openssl (the release-trial self-test seals a throwaway trial-task bundle with
 `openssl enc`, the sealed format), no producer, viewer application or extra method pack
@@ -15,8 +15,7 @@ is installed, and, when bubblewrap is available, there is no network. The report
 environment record names the openssl it linked, or says it is absent.
 
 The report covers the four scenarios with their W10 steps, the conformance suite with
-the reference, Python and Rust producers, the four producer kinds, vault renders and
-the vault fixtures, drills 1-6, neutrality, the scripted first-use path and the whole
+the reference, Python and Rust producers, the four producer kinds, drills 1-6, neutrality, the scripted first-use path and the whole
 test suite. Drills 1-2 (W10.24) run when their test target exists; until then their
 slot is reported as pending and the proof is not complete. The exit status is 0 only
 when every step that ran passed.
@@ -365,33 +364,6 @@ class Proof:
     def producer_kinds(self):
         return self.target_results("investigation-cli", "producer_kinds")
 
-    # ---- vault ----------------------------------------------------------------------
-    def vault(self):
-        renders = {}
-        for workspace in sorted((self.out / "workspaces").iterdir()):
-            copy = self.out / "vaults" / workspace.name
-            shutil.copytree(workspace, copy)
-            config = copy / "investigation.toml"
-            text = config.read_text(encoding="utf-8")
-            config.write_text(text.replace("enabled = false", "enabled = true", 1), encoding="utf-8")
-            for human in ("Notes", "Boards", "Inbox"):
-                (copy / "vault" / human).mkdir(parents=True, exist_ok=True)
-            # No viewer program, a fixed locale and zone, as the golden check does.
-            child, seconds = self.run([self.binary, "--workspace", copy, "vault", "render", "--format", "json"],
-                                      cwd=copy, env={"PATH": "", "TZ": "UTC", "LC_ALL": "C"})
-            report = json.loads(child.stdout)
-            assert child.returncode == 0 and report.get("state") == "complete", tail(child.stdout + child.stderr)
-            notes = [path for path in (copy / "vault").rglob("*.md")
-                     if path.relative_to(copy / "vault").parts[0] not in ("Notes", "Boards", "Inbox")]
-            renders[workspace.name] = {"state": report["state"], "notes": len(notes), "seconds": seconds}
-        assert set(renders) == {"scenario-a", "scenario-b", "scenario-c", "scenario-d"}, renders
-        child, seconds = self.run([sys.executable, "scripts/vault-goldens.py", self.binary])
-        assert child.returncode == 0, tail(child.stdout + child.stderr)
-        return {"renders": renders, "goldens": child.stdout.strip(),
-                "fixtures": self.target_results("investigation-cli", "vault_fixtures"),
-                "scenario_vaults": self.target_results("investigation-cli", "vault_scenarios"),
-                "commands": self.target_results("investigation-cli", "vault_commands")}
-
     # ---- drills ---------------------------------------------------------------------
     def drills(self):
         detail = {}
@@ -448,7 +420,7 @@ class Proof:
 
         started = time.monotonic()
         call("--help")
-        call("init", "./casework", "--no-vault", "--import-root", ".", "--format", "json")
+        call("init", "./casework", "--import-root", ".", "--format", "json")
         child = call("--workspace", "./casework", "--actor", "agent:investigator", "start",
                      "Does the kiln controller read low?", "--attach", "./source.txt", "--format", "json")
         receipt_call = len(calls) if persisted() else None
@@ -522,7 +494,7 @@ def main():
                                      formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("--output", type=Path, help="Write the JSON report here (default: stdout).")
-    parser.add_argument("--keep", type=Path, help="Keep the workspaces, vaults and handoffs in this new directory.")
+    parser.add_argument("--keep", type=Path, help="Keep the workspaces and handoffs in this new directory.")
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1))
     parser.add_argument("--target-dir", type=Path, default=ROOT / "target" / "milestone-b-proof",
                         help="Cargo target directory for the clean copy's build (default: %(default)s). "
@@ -556,7 +528,6 @@ def main():
                 ("final audits", "final_audits", proof.final_audits),
                 ("conformance", "conformance", proof.conformance),
                 ("four producer kinds", "producer_kinds", proof.producer_kinds),
-                ("vault", "vault", proof.vault),
                 ("drills", "drills", proof.drills),
                 ("neutrality", "neutrality", proof.neutrality),
                 ("first use", "first_use", proof.first_use),

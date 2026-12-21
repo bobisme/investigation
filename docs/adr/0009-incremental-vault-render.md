@@ -1,6 +1,6 @@
 # ADR 0009 – Incremental vault render and the basis an unchanged note keeps
 
-Accepted with incremental render (W08.15); 2026-11-23. Refines plan §12.7. [Module](../../crates/investigation-render/src/incremental.rs)
+**Superseded by [ADR 0043](0043-remove-the-markdown-vault-projection.md)** (2026-12-21): the vault projection, its publisher and its renders were removed; this record is kept as history. Accepted with incremental render (W08.15); 2026-11-23. Refines plan §12.7. [Module](../../crates/investigation-render/src/incremental.rs)
 
 **The full plan stays the source of truth.** Every render reads one verified snapshot and plans every file. The publisher writes a file only when its bytes differ from what is on disk, under the ownership and drift rules of the manifest. Nothing records which records a note reads, so there is no dependency cache to go stale.
 

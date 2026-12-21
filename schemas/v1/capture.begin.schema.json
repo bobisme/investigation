@@ -66,7 +66,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Create a minimal `record`-mode case in the same transaction as the Run.\n\nThe case has no question, hypothesis or decision, and needs no vault.",
+          "description": "Create a minimal `record`-mode case in the same transaction as the Run.\n\nThe case has no question, hypothesis or decision, and needs no viewer.",
           "properties": {
             "kind": {
               "const": "new_record_case",

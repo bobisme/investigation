@@ -31,7 +31,7 @@ fn command(key: &str, case: Option<Id>, wording: &str) -> Vec<u8> {
 fn fixture() -> Fixture {
     let scratch = tempfile::tempdir().unwrap();
     let root = scratch.path().to_path_buf();
-    let mut store = Store::open(Workspace::init(&root, false).unwrap());
+    let mut store = Store::open(Workspace::init(&root).unwrap());
     let case = store
         .record(&command("create", None, "Kept head fixture"))
         .unwrap()

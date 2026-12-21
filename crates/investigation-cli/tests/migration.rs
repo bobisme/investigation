@@ -1,6 +1,7 @@
-//! W11.15, ADR 0014: workspaces open, replay, `check` and render under this
-//! build; reads on them change no file; a newer required format
-//! stops writes and says why; and the migration framework runs dry run
+//! W11.15, ADR 0014: workspaces open, replay and `check` under this build,
+//! a `vault/` folder the removed vault projection left included (ADR 0043);
+//! reads on them change no file; a newer required format stops writes and
+//! says why; and the migration framework runs dry run
 //! first, takes and verifies a backup before any change, reverses exactly
 //! from that backup, and finishes after a stop at any step.
 //!
@@ -43,8 +44,9 @@ use serde_json::{Value, json};
 
 const ACTOR: &str = "agent:migration-tester";
 /// The synthetic workspaces [`synthetic`] builds: no case, one case with a
-/// question, two cases, and the Scenario C workspace with retained blobs, a
-/// rendered vault and human notes.
+/// question, two cases, and the Scenario C workspace with retained blobs, its
+/// legacy `[vault_policy]` config, and the `vault/` folder an earlier build
+/// rendered with a person's notes in it (ADR 0043).
 const SYNTHETIC: [&str; 4] = ["empty", "one-case", "two-cases", "scenario-c"];
 /// Layout directories git does not keep.
 const LAYOUT: [&str; 10] = [
@@ -101,10 +103,7 @@ fn synthetic(name: &str, target: &Path) -> PathBuf {
                     }
                 }
             }
-            copy(
-                &repository().join("fixtures/vault-goldens/scenario-c/workspace"),
-                target,
-            );
+            copy(&repository().join("fixtures/scenarios/scenario-c"), target);
             // The fixture was written at format 1; as the others, it is at
             // the format this build writes.
             set_format(target, current_format(), None);
@@ -121,10 +120,15 @@ fn synthetic(name: &str, target: &Path) -> PathBuf {
             ] {
                 fs::write(target.join(folder).join("note.md"), text).unwrap();
             }
-            for args in [&["vault", "render"][..], &["workspace", "repair", "index"]] {
-                let (exit, value) = run(cwd, target, args);
-                assert_eq!(exit, 0, "{name} {args:?}: {value}");
-            }
+            // What the removed projection wrote beside them.
+            fs::write(
+                target.join("vault/Start Here.md"),
+                "---\ninv_generation: \"gen-1\"\n---\n# Start Here\n",
+            )
+            .unwrap();
+            fs::write(target.join("local/render-manifest.json"), "{}\n").unwrap();
+            let (exit, value) = run(cwd, target, &["workspace", "repair", "index"]);
+            assert_eq!(exit, 0, "{name}: {value}");
         }
         _ => {
             let (exit, value) = run_with(
@@ -152,7 +156,7 @@ fn synthetic(name: &str, target: &Path) -> PathBuf {
                     json!({"wording": "Why does the alarm fire late?", "importance": "normal"}),
                 ));
             }
-            // A person's note beside the projection, which no step may touch.
+            // A person's note in a left-over vault/, which no step may touch.
             if target.join("vault").is_dir() {
                 fs::create_dir_all(target.join("vault/Notes")).unwrap();
                 fs::write(
@@ -442,15 +446,11 @@ fn every_synthetic_workspace_opens_replays_checks_and_renders_under_this_build()
         assert_eq!(exit, 0, "{name}: {check}");
         assert_eq!(check["index"], "current", "{name}");
 
-        // Render: the vault an older renderer wrote is brought up to date,
-        // and the human folders keep their bytes.
+        // The vault/ an earlier build wrote is left exactly as it was.
         if workspace.join("vault").is_dir() {
-            let (exit, rendered) = run(cwd, &workspace, &["vault", "render"]);
-            assert_eq!(exit, 0, "{name}: {rendered}");
             assert_eq!(human(&workspace), notes, "{name}: human folders changed");
             assert!(!notes.is_empty(), "{name}: the fixture holds human notes");
-            let (exit, status) = run(cwd, &workspace, &["vault", "status"]);
-            assert_eq!(exit, 0, "{name}: {status}");
+            assert!(workspace.join("vault/Start Here.md").is_file(), "{name}");
         }
         let (exit, plan) = run(cwd, &workspace, &["workspace", "migrate"]);
         assert_eq!(exit, 0, "{name}: {plan}");
@@ -494,15 +494,11 @@ fn brief_and_every_read_on_a_workspace_change_no_file() {
                 assert_eq!(exit, 0, "{name} {args:?}: {value}");
             }
         }
-        let mut workspace_reads = vec![
+        for args in [
             vec!["workspace", "check"],
             vec!["workspace", "migrate"],
             vec!["workspace", "doctor"],
-        ];
-        if workspace.join("vault").is_dir() {
-            workspace_reads.push(vec!["vault", "status"]);
-        }
-        for args in workspace_reads {
+        ] {
             let (exit, value) = run(cwd, &workspace, &args);
             assert_eq!(exit, 0, "{name} {args:?}: {value}");
         }
@@ -544,7 +540,6 @@ fn a_newer_required_write_format_blocks_every_write_and_says_why_while_reads_wor
         let refusals = [
             note(cwd, &workspace, &case, "blocked-note"),
             run(cwd, &workspace, &["workspace", "repair", "index"]),
-            run(cwd, &workspace, &["vault", "render"]),
             run(
                 cwd,
                 &workspace,

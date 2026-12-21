@@ -13,8 +13,6 @@
 
 use std::{collections::BTreeSet, fmt::Write as _};
 
-use investigation_core::header::UtcTimestamp;
-
 use crate::{PlanPath, layout};
 
 /// Builds one frontmatter block in insertion order.
@@ -56,12 +54,6 @@ impl Frontmatter {
         self.key(key);
         let _ = writeln!(self.out, " {value}");
         self
-    }
-
-    /// A date-time property. Plain when the text is a strict UTC timestamp,
-    /// so Obsidian can type it as a date; quoted otherwise.
-    pub fn timestamp(&mut self, key: &'static str, value: &UtcTimestamp) -> &mut Self {
-        self.time_text(key, &value.to_string())
     }
 
     /// A date or date-time property from its text: plain when it is a strict
@@ -241,11 +233,10 @@ pub(crate) mod tests {
     #[test]
     fn links_lists_timestamps_and_booleans_are_flat() {
         let path = PlanPath::new("Cases/case_x/Overview.md").unwrap();
-        let time: UtcTimestamp = "2026-11-21T22:00:00.000Z".parse().unwrap();
         let mut front = Frontmatter::new();
         front
             .link("inv_case", &path)
-            .timestamp("inv_updated", &time)
+            .time_text("inv_updated", "2026-11-21T22:00:00.000Z")
             .boolean("inv_withheld", true)
             .list::<&str>("aliases", &[])
             .list("tags", &["investigation/question"]);

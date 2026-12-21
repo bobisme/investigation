@@ -12,7 +12,7 @@ use serde_json::json;
 fn ingest_preserves_originals_and_creates_independent_acquisitions() {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let config = root.join("investigation.toml");
     let contents = fs::read_to_string(&config).unwrap();
     fs::write(
@@ -102,7 +102,7 @@ fn ingest_preserves_originals_and_creates_independent_acquisitions() {
 fn failed_path_leaves_no_case_and_binary_stdin_keeps_its_bytes() {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    let mut store = Store::open(Workspace::init(&root, false).unwrap());
+    let mut store = Store::open(Workspace::init(&root).unwrap());
     let mut manifest = json!({
         "schema_version":"inv.ingest.v0-alpha",
         "command_id":"stdin-example",
@@ -132,7 +132,7 @@ fn failed_path_leaves_no_case_and_binary_stdin_keeps_its_bytes() {
 fn opaque_workspace() -> (tempfile::TempDir, std::path::PathBuf) {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let config = root.join("investigation.toml");
     let contents = fs::read_to_string(&config).unwrap();
     fs::write(

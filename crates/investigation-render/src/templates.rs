@@ -4,8 +4,7 @@
 //! display title, projection banner, basis table and the fixed sections.
 //! Per-type templates extend [`record_note`] with their own sections. The case
 //! Overview opens with the bounded summary and ladder written by
-//! `records::overview`, and ends with the record index. `Start Here.md` is
-//! written by [`crate::start_here`].
+//! `records::overview`, and ends with the record index.
 //!
 //! Authored text reaches these notes only through [`crate::text`] and
 //! [`crate::yaml`], and only for records the view policy admits.
@@ -14,11 +13,7 @@ use std::fmt::Write as _;
 
 use investigation_core::state::Record;
 
-pub use crate::note::BANNER;
-use crate::{
-    Generation, RenderError, VerifiedSnapshot, ViewPolicy, layout, note::NoteContext,
-    start_here::EntryHealth,
-};
+use crate::{RenderError, layout, note::NoteContext};
 
 fn heading(out: &mut String, title: &str, banner: &str) {
     let _ = write!(out, "# {title}\n\n{banner}\n");
@@ -38,7 +33,6 @@ pub fn record_note(notes: &NoteContext<'_>, record: &Record) -> Result<String, R
 pub(crate) fn case_overview(
     notes: &NoteContext<'_>,
     views: &[crate::records::views::ViewNote],
-    map: Option<&crate::map::CaseMap>,
 ) -> Result<String, RenderError> {
     let case = notes.case();
     let case_id = case.case_id();
@@ -66,9 +60,6 @@ pub(crate) fn case_overview(
                 if view.rows == 1 { "row" } else { "rows" }
             );
         }
-    }
-    if let Some(map) = map {
-        out.push_str(&map.overview_section());
     }
     out.push_str("\n## Records\n");
     let mut any = false;
@@ -101,18 +92,6 @@ pub(crate) fn case_overview(
     Ok(out)
 }
 
-/// `Start Here.md`; see [`crate::start_here`]. `cases` holds contexts for
-/// the first [`crate::start_here::MAX_CASES`] cases or more, in case ID order.
-pub fn start_here(
-    snapshot: &VerifiedSnapshot,
-    cases: &[NoteContext<'_>],
-    policy: &ViewPolicy,
-    generation: &Generation,
-    health: &EntryHealth,
-) -> Result<String, RenderError> {
-    crate::start_here::note(snapshot, cases, policy, generation, health)
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
@@ -124,7 +103,7 @@ mod tests {
     };
     use serde_json::{Value, json};
 
-    use crate::{Audience, CaseRenderer, RenderPlan, VaultRenderer, note::BANNER};
+    use crate::{Audience, RenderPlan, VerifiedSnapshot, ViewPolicy, note::BANNER, render};
 
     use super::*;
 
@@ -309,7 +288,7 @@ mod tests {
         };
         let snapshot =
             VerifiedSnapshot::from_states(id(Kind::Workspace, 9), vec![(head, state.clone())]);
-        VaultRenderer.render(&snapshot, policy).unwrap()
+        render(&snapshot, policy).unwrap()
     }
 
     fn text(plan: &RenderPlan, path: &str) -> String {
@@ -352,11 +331,10 @@ mod tests {
         for entry in plan.entries() {
             let note = std::str::from_utf8(entry.content()).unwrap();
             assert!(note.contains(BANNER), "{}", entry.path());
-            // A case note names its case head, never the workspace
-            // generation; only Start Here names the generation.
-            let case_note = entry.path().as_str().starts_with("Cases/");
-            assert_eq!(!case_note, note.contains(&generation), "{}", entry.path());
-            assert!(crate::NoteMarker::read(note.as_bytes()).is_some());
+            // A case note names its case head, never the generation.
+            assert!(entry.path().as_str().starts_with("Cases/"));
+            assert!(!note.contains(&generation), "{}", entry.path());
+            assert!(note.contains("\ninv_render_sequence: "), "{}", entry.path());
             assert!(!note.chars().any(crate::text::is_invisible_format));
             for active in [
                 "<script>",

@@ -108,12 +108,6 @@ pub fn repair(root: &Path, apply: bool) -> Result<LayoutRepair, WorkspaceError> 
     if apply && let Some(refusal) = crate::migration::write_refusal(workspace.format()) {
         return Err(WorkspaceError::LayoutMismatch(refusal.to_string()));
     }
-    let vault = &workspace.config().vault_policy;
-    if !vault.enabled && layout.open(Path::new("vault"), OFlags::PATH)?.is_some() {
-        return Err(WorkspaceError::LayoutMismatch(
-            "vault directory exists while vault policy is disabled".to_owned(),
-        ));
-    }
     let cases = layout.require_directory(Path::new(CASES))?;
     let mut repair = LayoutRepair {
         workspace: path.clone(),
@@ -123,7 +117,7 @@ pub fn repair(root: &Path, apply: bool) -> Result<LayoutRepair, WorkspaceError> 
         directories: Vec::new(),
         locks: Vec::new(),
     };
-    for relative in required_directories(vault.uses_workspace_vault()) {
+    for &relative in required_directories() {
         if layout.directory(Path::new(relative))?.is_none() {
             repair.directories.push(relative.into());
         }

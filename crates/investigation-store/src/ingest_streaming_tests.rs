@@ -302,7 +302,7 @@ impl DurableFs for Probing {
 fn another_writer_commits_while_a_large_ingest_streams() {
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
-    Workspace::init(&root, false).unwrap();
+    Workspace::init(&root).unwrap();
     let config = root.join("investigation.toml");
     let contents = fs::read_to_string(&config).unwrap();
     fs::write(

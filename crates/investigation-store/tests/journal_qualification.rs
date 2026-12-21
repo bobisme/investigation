@@ -53,7 +53,7 @@ fn check_reports_unverified_tail_without_rewriting_entries_or_projection() {
         "DUPLICATE_EVENT_SEQUENCE",
     ] {
         let scratch = tempfile::tempdir().unwrap();
-        let workspace = Workspace::init(scratch.path(), false).unwrap();
+        let workspace = Workspace::init(scratch.path()).unwrap();
         let mut store = Store::open(workspace);
         let case = submit(&mut store, "create", None, json!({
             "op":"case.create","payload":{"title":"Read-only integrity fixture","mode":"record"},

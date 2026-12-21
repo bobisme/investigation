@@ -1,6 +1,4 @@
-//! `config list|get|path`: effective settings with their sources, read-only;
-//! `config set|unset`: the one settable key, checked against the bundled
-//! compatibility profile.
+//! `config list|get|path`: effective settings with their sources, read-only.
 
 use std::{fs, path::Path, process::Command};
 
@@ -65,14 +63,15 @@ fn list_names_every_setting_and_its_source() {
     assert_eq!(actor["value"], "agent:local");
     assert_eq!(actor["origin"], "local_file");
     assert_eq!(actor["source"], "local/actor.toml");
-    assert_eq!(
-        setting(&list, "vault_policy.enabled")["origin"],
-        "workspace_file"
-    );
-    let viewer = setting(&list, "vault_policy.viewer_release");
-    assert_eq!(viewer["origin"], "default");
-    assert!(viewer["value"].is_null());
     assert_eq!(setting(&list, "import_roots")["origin"], "workspace_file");
+    assert!(
+        list["settings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|setting| !setting["key"].as_str().unwrap().starts_with("vault")),
+        "{list}"
+    );
 
     let (_, _, text) = run(
         directory.path(),
@@ -91,10 +90,7 @@ fn list_names_every_setting_and_its_source() {
         text.contains("actor  agent:local  local/actor.toml"),
         "{text}"
     );
-    assert!(
-        text.contains("vault_policy.viewer_release  (unset)  default"),
-        "{text}"
-    );
+    assert!(!text.contains("vault"), "{text}");
 }
 
 #[test]
@@ -130,7 +126,7 @@ fn the_actor_follows_the_precedence_of_a_write_and_lists_what_it_shadows() {
 }
 
 #[test]
-fn an_unset_actor_and_the_viewer_release_report_their_state() {
+fn an_unset_actor_reports_its_state() {
     let directory = workspace(&[]);
     let (_, actor, _) = run(
         directory.path(),
@@ -148,18 +144,38 @@ fn an_unset_actor_and_the_viewer_release_report_their_state() {
     );
     assert_eq!(actor["setting"]["origin"], "unset");
     assert!(actor["setting"]["value"].is_null());
+}
 
+/// ADR 0043: a `[vault_policy]` table left from the removed vault projection
+/// is accepted verbatim. It is no setting: `config` neither lists nor gets
+/// it, and a write that rewrites the file keeps it.
+#[test]
+fn a_legacy_vault_policy_is_accepted_kept_and_not_a_setting() {
+    let directory = workspace(&[]);
     let toml = directory.path().join("casework/investigation.toml");
-    let text = fs::read_to_string(&toml).unwrap();
-    fs::write(
-        &toml,
-        text.replace(
-            "[vault_policy]",
-            "[vault_policy]\nviewer_release = \"1.15.1\"",
-        ),
-    )
-    .unwrap();
-    let (code, viewer, _) = run(
+    let legacy = "\n[vault_policy]\nenabled = true\ninclude_approved_derivatives = false\n\
+        preserve_human_folders = true\nviewer_release = \"1.15.1\"\nexisting_vault = \"/elsewhere\"\n\
+        managed_prefix = \"Investigation\"\n";
+    let mut text = fs::read_to_string(&toml).unwrap();
+    assert!(!text.contains("vault_policy"), "{text}");
+    text.push_str(legacy);
+    fs::write(&toml, &text).unwrap();
+    let (code, list, _) = run(
+        directory.path(),
+        None,
+        &[
+            "--workspace",
+            "casework",
+            "workspace",
+            "config",
+            "list",
+            "--format",
+            "json",
+        ],
+    );
+    assert_eq!(code, 0, "{list}");
+    assert!(!list.to_string().contains("vault"), "{list}");
+    let (code, refused, _) = run(
         directory.path(),
         None,
         &[
@@ -173,9 +189,34 @@ fn an_unset_actor_and_the_viewer_release_report_their_state() {
             "json",
         ],
     );
-    assert_eq!(code, 0, "{viewer}");
-    assert_eq!(viewer["setting"]["value"], "1.15.1");
-    assert_eq!(viewer["setting"]["origin"], "workspace_file");
+    assert_eq!(code, 2, "{refused}");
+    assert_eq!(refused["error"]["code"], "INVALID_INPUT");
+    // A write that rewrites the config keeps the legacy table.
+    let inputs = directory.path().join("inputs");
+    fs::create_dir(&inputs).unwrap();
+    let (code, added, _) = run(
+        directory.path(),
+        None,
+        &[
+            "init",
+            "./casework",
+            "--import-root",
+            inputs.to_str().unwrap(),
+            "--format",
+            "json",
+        ],
+    );
+    assert_eq!(code, 0, "{added}");
+    let rewritten = fs::read_to_string(&toml).unwrap();
+    assert_ne!(rewritten, text, "the import root was added");
+    for line in [
+        "[vault_policy]",
+        "viewer_release = \"1.15.1\"",
+        "existing_vault = \"/elsewhere\"",
+    ] {
+        assert!(rewritten.contains(line), "{line}: {rewritten}");
+    }
+    assert!(!directory.path().join("casework/vault").exists());
 }
 
 #[test]
@@ -199,7 +240,11 @@ fn an_unknown_key_is_refused_with_the_known_keys() {
     assert_eq!(failure["error"]["code"], "INVALID_INPUT");
     let known = failure["error"]["expected"].as_array().unwrap();
     assert!(known.iter().any(|key| key == "actor"));
-    assert!(known.iter().any(|key| key == "vault_policy.viewer_release"));
+    assert!(
+        known
+            .iter()
+            .all(|key| !key.as_str().unwrap().starts_with("vault"))
+    );
 }
 
 #[test]
@@ -271,247 +316,40 @@ fn path_prints_the_settings_file_and_the_command_is_read_only() {
     );
 }
 
-fn config(directory: &Path, args: &[&str]) -> (i32, Value, String) {
-    let mut argv = vec!["--workspace", "casework"];
-    argv.extend_from_slice(args);
-    argv.extend(["--format", "json"]);
-    run(directory, None, &argv)
-}
-
-/// Vault files under `Cases/` with this extension.
-fn vault_files(directory: &Path, extension: &str) -> Vec<String> {
-    let mut found = Vec::new();
-    let mut pending = vec![directory.join("casework/vault/Cases")];
-    while let Some(folder) = pending.pop() {
-        for entry in fs::read_dir(&folder).unwrap() {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                pending.push(path);
-            } else if path.extension().is_some_and(|found| found == extension) {
-                found.push(path.to_string_lossy().into_owned());
-            }
-        }
-    }
-    found
-}
-
+/// ADR 0043: `init --no-vault` is accepted and does nothing, since no
+/// workspace gets a vault, so scripts that pass it keep working; the flags
+/// that configured an existing vault are refused by name, writing nothing.
 #[test]
-fn set_states_a_supported_release_and_the_next_render_follows_it() {
-    let directory = workspace(&[]);
-    let (code, case, _) = run(
+fn init_accepts_no_vault_and_refuses_the_existing_vault_flags_by_name() {
+    let directory = tempfile::tempdir().unwrap();
+    let (code, value, _) = run(
         directory.path(),
         None,
-        &[
-            "--workspace",
-            "casework",
-            "--actor",
-            "agent:config-test",
-            "case",
-            "new",
-            "Request latency",
-            "--format",
-            "json",
-        ],
+        &["init", "./casework", "--no-vault", "--format", "json"],
     );
-    assert_eq!(code, 0, "{case}");
-    let (code, render, _) = config(directory.path(), &["vault", "render"]);
-    assert_eq!(code, 0, "{render}");
-    assert!(vault_files(directory.path(), "base").is_empty());
-
-    let (code, set, _) = config(
-        directory.path(),
-        &[
-            "workspace",
-            "config",
-            "set",
-            "vault_policy.viewer_release",
-            "1.15.1",
-        ],
-    );
-    assert_eq!(code, 0, "{set}");
-    assert_eq!(set["result"], "config_set");
-    assert_eq!(set["changed"], true);
-    assert!(set["previous"].is_null());
-    assert_eq!(set["setting"]["value"], "1.15.1");
-    assert_eq!(set["setting"]["origin"], "workspace_file");
-    assert_eq!(set["next"][0]["argv"][3], "vault");
-    let (_, got, _) = config(
-        directory.path(),
-        &["workspace", "config", "get", "vault_policy.viewer_release"],
-    );
-    assert_eq!(got["setting"]["value"], "1.15.1");
-    assert_eq!(got["setting"]["source"], "investigation.toml");
-
-    // The same value again writes nothing.
-    let toml = directory.path().join("casework/investigation.toml");
-    let before = fs::read(&toml).unwrap();
-    let (code, again, _) = config(
-        directory.path(),
-        &[
-            "workspace",
-            "config",
-            "set",
-            "vault_policy.viewer_release",
-            "1.15.1",
-        ],
-    );
-    assert_eq!(code, 0, "{again}");
-    assert_eq!(again["changed"], false);
-    assert_eq!(fs::read(&toml).unwrap(), before);
-
-    // The render now writes the optional view files the release allows.
-    let (code, render, _) = config(directory.path(), &["vault", "render"]);
-    assert_eq!(code, 0, "{render}");
-    assert!(!vault_files(directory.path(), "base").is_empty());
-
-    let (code, unset, _) = config(
-        directory.path(),
-        &[
-            "workspace",
-            "config",
-            "unset",
-            "vault_policy.viewer_release",
-        ],
-    );
-    assert_eq!(code, 0, "{unset}");
-    assert_eq!(unset["result"], "config_unset");
-    assert_eq!(unset["changed"], true);
-    assert_eq!(unset["previous"], "1.15.1");
-    assert_eq!(unset["setting"]["origin"], "default");
+    assert_eq!(code, 0, "{value}");
     assert!(
-        !fs::read_to_string(&toml)
-            .unwrap()
-            .contains("viewer_release")
+        directory
+            .path()
+            .join("casework/investigation.toml")
+            .is_file()
     );
-    let (code, render, _) = config(directory.path(), &["vault", "render"]);
-    assert_eq!(code, 0, "{render}");
-    assert!(vault_files(directory.path(), "base").is_empty());
-    let (code, unset, _) = config(
-        directory.path(),
-        &[
-            "workspace",
-            "config",
-            "unset",
-            "vault_policy.viewer_release",
-        ],
-    );
-    assert_eq!(code, 0, "{unset}");
-    assert_eq!(unset["changed"], false);
-}
-
-#[test]
-fn set_refuses_a_release_the_profile_does_not_support_and_keys_it_does_not_change() {
-    let directory = workspace(&[]);
-    let toml = directory.path().join("casework/investigation.toml");
-    let before = fs::read(&toml).unwrap();
-    for value in ["2.0", "1.0.0", "latest", " 1.15.1", "1.15.1-beta", ""] {
-        let (code, failure, _) = config(
-            directory.path(),
-            &[
-                "workspace",
-                "config",
-                "set",
-                "vault_policy.viewer_release",
-                value,
-            ],
+    assert!(!directory.path().join("casework/vault").exists());
+    for flags in [
+        &["--existing-vault", "./notes"][..],
+        &["--managed-prefix", "Investigation"][..],
+    ] {
+        let mut args = vec!["init", "./other"];
+        args.extend_from_slice(flags);
+        args.extend(["--format", "json"]);
+        let (code, refused, _) = run(directory.path(), None, &args);
+        assert_eq!(code, 2, "{refused}");
+        assert_eq!(refused["error"]["code"], "INVALID_INPUT");
+        let message = refused["error"]["message"].as_str().unwrap();
+        assert!(
+            message.starts_with(&format!("{} is no longer supported", flags[0])),
+            "{message}"
         );
-        assert_eq!(code, 2, "{value:?}: {failure}");
-        assert_eq!(failure["error"]["code"], "INVALID_INPUT");
-        assert_eq!(failure["error"]["path"], "/value");
-        assert_eq!(failure["error"]["expected"]["max"], "1.15.1");
-        assert_eq!(fs::read(&toml).unwrap(), before, "{value:?} wrote");
-    }
-    // The repair is a command that works.
-    let (_, failure, _) = config(
-        directory.path(),
-        &[
-            "workspace",
-            "config",
-            "set",
-            "vault_policy.viewer_release",
-            "9.9",
-        ],
-    );
-    let repair: Vec<String> = failure["error"]["repair"]["argv"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|arg| arg.as_str().unwrap().to_owned())
-        .collect();
-    assert_eq!(
-        &repair[3..7],
-        ["workspace", "config", "set", "vault_policy.viewer_release"]
-    );
-    let repair: Vec<&str> = repair[1..].iter().map(String::as_str).collect();
-    let (code, fixed, _) = run(directory.path(), None, &repair);
-    assert_eq!(code, 0, "{fixed}");
-    fs::write(&toml, &before).unwrap();
-
-    for (key, repaired) in [
-        ("actor", "list"),
-        ("import_roots", "list"),
-        ("vault_policy.enabled", "list"),
-        ("vault_policy.existing_vault", "list"),
-        ("viewer-release", "set"),
-    ] {
-        let (code, failure, _) =
-            config(directory.path(), &["workspace", "config", "set", key, "x"]);
-        assert_eq!(code, 2, "{key}: {failure}");
-        assert_eq!(failure["error"]["path"], "/key");
-        assert_eq!(
-            failure["error"]["expected"][0],
-            "vault_policy.viewer_release"
-        );
-        assert_eq!(failure["error"]["repair"]["argv"][5], repaired, "{failure}");
-        let (code, failure, _) = config(directory.path(), &["workspace", "config", "unset", key]);
-        assert_eq!(code, 2, "{key}: {failure}");
-        assert_eq!(fs::read(&toml).unwrap(), before, "{key} wrote");
-    }
-    let (_, failure, _) = config(
-        directory.path(),
-        &["workspace", "config", "set", "actor", "x"],
-    );
-    let message = failure["error"]["message"].as_str().unwrap();
-    assert!(message.contains("init PATH --actor"), "{message}");
-}
-
-#[test]
-fn set_and_unset_are_writes_and_teach_themselves() {
-    let directory = workspace(&[]);
-    let toml = directory.path().join("casework/investigation.toml");
-    let before = fs::read(&toml).unwrap();
-    for args in [
-        &[
-            "workspace",
-            "config",
-            "set",
-            "vault_policy.viewer_release",
-            "1.15.1",
-        ][..],
-        &[
-            "workspace",
-            "config",
-            "unset",
-            "vault_policy.viewer_release",
-        ],
-    ] {
-        let mut argv = vec!["--read-only"];
-        argv.extend_from_slice(args);
-        let (code, failure, _) = config(directory.path(), &argv);
-        assert_ne!(code, 0, "{failure}");
-        assert_eq!(fs::read(&toml).unwrap(), before);
-    }
-    for (command, example) in [
-        ("set", "config set vault_policy.viewer_release 1.15.1"),
-        ("unset", "config unset vault_policy.viewer_release"),
-    ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_investigation"))
-            .args(["workspace", "config", command, "--help"])
-            .output()
-            .unwrap();
-        let help = String::from_utf8(output.stdout).unwrap();
-        assert!(help.contains(example), "{help}");
-        assert!(help.contains("Next: "), "{help}");
-        assert!(!help.to_lowercase().contains("obsidian"), "{help}");
+        assert!(!directory.path().join("other").exists());
     }
 }

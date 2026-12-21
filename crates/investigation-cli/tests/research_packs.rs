@@ -146,13 +146,8 @@ impl Case<'_> {
     }
 }
 
-fn start(root: &Path, vault: bool) -> Case<'_> {
-    let init: &[&str] = if vault {
-        &["init", ".", "--json"]
-    } else {
-        &["init", ".", "--no-vault", "--json"]
-    };
-    run(root, init, None, 0);
+fn start(root: &Path) -> Case<'_> {
+    run(root, &["init", ".", "--json"], None, 0);
     let config = root.join("investigation.toml");
     fs::write(
         &config,
@@ -201,7 +196,7 @@ fn all_three_packs_load_with_the_unchanged_core_and_none_is_a_default() {
 #[test]
 fn an_unpinned_case_shows_no_example_pack_content() {
     let dir = tempfile::tempdir().unwrap();
-    let case = start(dir.path(), true);
+    let case = start(dir.path());
     // Core guidance, the case view and the listing name only the built-in pack.
     let listing = output(
         case.root,
@@ -230,9 +225,25 @@ fn an_unpinned_case_shows_no_example_pack_content() {
             assert!(!lower.contains(word), "{word} in\n{text}");
         }
     }
-    // The rendered vault, including each case Overview, carries none of it.
-    output(case.root, &["vault", "render", "--json"], None, 0);
-    let mut stack = vec![case.root.join("vault")];
+    // The web export, including the case Overview, carries none of it.
+    output(
+        case.root,
+        &[
+            "--case",
+            &case.id,
+            "export",
+            "--kind",
+            "web",
+            "--audience",
+            "internal",
+            "--out",
+            "exports/web",
+            "--json",
+        ],
+        None,
+        0,
+    );
+    let mut stack = vec![case.root.join("exports/web")];
     let mut files = 0;
     while let Some(dir) = stack.pop() {
         for entry in fs::read_dir(&dir).unwrap() {
@@ -241,7 +252,9 @@ fn an_unpinned_case_shows_no_example_pack_content() {
                 stack.push(path);
             } else if let Ok(text) = fs::read_to_string(&path) {
                 files += 1;
-                assert!(!text.to_lowercase().contains("security"), "{path:?}");
+                // Every page states its Content-Security-Policy header.
+                let text = text.to_lowercase().replace("content-security-policy", "");
+                assert!(!text.contains("security"), "{path:?}");
             }
         }
     }
@@ -266,7 +279,7 @@ fn an_unpinned_case_shows_no_example_pack_content() {
 #[test]
 fn source_research_pins_and_checks_its_search_record() {
     let dir = tempfile::tempdir().unwrap();
-    let case = start(dir.path(), false);
+    let case = start(dir.path());
     case.adopt("source-research", SOURCE_RESEARCH);
     for card in ["source-quality", "independence", "negative-result"] {
         let guide = run(
@@ -302,7 +315,7 @@ fn source_research_pins_and_checks_its_search_record() {
 #[test]
 fn decision_analysis_requires_a_reopen_trigger_and_disclosed_preferences_at_accept() {
     let dir = tempfile::tempdir().unwrap();
-    let case = start(dir.path(), false);
+    let case = start(dir.path());
     let digest = case.adopt("decision-analysis", DECISION_ANALYSIS);
     for card in ["criteria", "compare", "sensitivity", "premortem"] {
         run(
@@ -479,7 +492,7 @@ fn the_security_pack_holds_guidance_cards_and_no_executable_target_or_authority_
 #[test]
 fn the_security_pack_pins_as_guidance_and_grants_nothing() {
     let dir = tempfile::tempdir().unwrap();
-    let case = start(dir.path(), false);
+    let case = start(dir.path());
     let digest = case.adopt("security-research", SECURITY_RESEARCH);
     let guide = run(
         case.root,
