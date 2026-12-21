@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v28 -->
+<!-- inv.agent-instructions.v29 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
