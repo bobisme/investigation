@@ -1,10 +1,19 @@
-//! CLI adapter for deterministic, read-only gap ranking.
+//! CLI adapter for read-only gap ranking and question evidence freshness.
 
+use std::collections::BTreeSet;
+
+use investigation_core::authored_text::{AUTHORED_DATA, quoted};
+use investigation_core::classification::{AudiencePolicy, Classifier, Field};
+use investigation_core::command::RevisionRef;
+use investigation_core::freshness::{Trigger, dependency_edges, successor_change};
 use investigation_core::gap_page::GapFilter;
 use investigation_core::gap_rules::enumerate_gaps;
 use investigation_core::guidance::{self, GUIDANCE_RULE_VERSION, TriggerContext};
+use investigation_core::identity::{Id, Kind};
 use investigation_core::next_rank::{NextResponse, rank_next};
+use investigation_core::state::{Record, State};
 use investigation_store::Store;
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::{
@@ -19,7 +28,9 @@ use investigation_core::wire::Failure;
 pub(crate) const AFTER_HELP: &str = "\
 Ranks up to three open gaps by ordinal factors read from recorded structure and
 shows each factor with its source. It is a heuristic, not a probability or score.
-Every frontier route it prints reads the same snapshot, even after new writes.
+Separately, shows up to --limit stale evidence links on resolved questions,
+including in closed cases. Frontier and freshness inspection routes read the
+same snapshot, even after new writes.
 
 --snapshot SEQUENCE [--head-hash DIGEST] ranks the case as known at that head and
 labels the output historical; a wrong head hash is refused. Method pack
@@ -35,6 +46,7 @@ pub(crate) fn run(
     limit: usize,
     pin: &SnapshotArgs,
 ) -> Result<Output, Failure> {
+    let limit = limit.min(3);
     let case_id = select_case(store, global.case.as_deref())?;
     let mut retry = workspace_argv(store.workspace());
     retry.extend(["--case".into(), case_id.to_string(), "next".into()]);
@@ -48,7 +60,7 @@ pub(crate) fn run(
         .map(|_| snapshot::pin_argv(&replay.snapshot))
         .unwrap_or_default();
     let inventory = enumerate_gaps(&replay.state, &replay.snapshot, case_id)?;
-    let mut response = rank_next(&replay.state, &inventory, limit.min(3));
+    let mut response = rank_next(&replay.state, &inventory, limit);
     if let Some(finishing) = response.finishing.as_mut() {
         crate::review_routes::for_declared_session(finishing, &replay.state, replay, global);
     }
@@ -192,6 +204,10 @@ pub(crate) fn run(
         argv.extend(["--case".into(), case_id.to_string()]);
         argv
     };
+    let question_freshness = QuestionFreshness::collect(&pinned, case_id, &case_argv, limit);
+    if let Some(freshness) = &question_freshness {
+        value["question_freshness"] = json!(freshness);
+    }
     if let Some(finishing) = &response.finishing {
         let full = |command: &investigation_core::finishing::FinishingCommand| {
             finishing_argv(&case_argv, &command.args)
@@ -260,9 +276,166 @@ pub(crate) fn run(
     if !reopen && let Some(step) = report_step(&replay.state, case_id, &case_argv) {
         value["report_step"] = step;
     }
-    let text = render_text(&value, &response, &titles);
+    let text = render_text(&value, &response, &titles, question_freshness.as_ref());
     investigation_store::store::free_later(inventory);
     Ok(Output::new(value, text))
+}
+
+#[derive(Serialize)]
+struct QuestionFreshness {
+    stale_link_count: usize,
+    remaining_links: usize,
+    links: Vec<StaleQuestionLink>,
+    guidance: &'static str,
+}
+
+#[derive(Serialize)]
+pub(crate) struct StaleQuestionEvidence {
+    pub(crate) question_ref: RevisionRef,
+    pub(crate) cited_evidence_ref: RevisionRef,
+    pub(crate) current_evidence_ref: RevisionRef,
+    pub(crate) trigger: Trigger,
+}
+
+/// Walk resolved questions at the requested snapshot. The caller supplies
+/// its disclosure policy and a classifier that can enforce today's limits.
+pub(crate) fn stale_question_evidence<'a>(
+    state: &'a State,
+    classifier: &'a Classifier<'_>,
+    policy: &'a AudiencePolicy,
+    case: Id,
+) -> impl Iterator<Item = (&'a Record, StaleQuestionEvidence)> + 'a {
+    state
+        .records_of_kind(Kind::Question)
+        .filter(move |question| {
+            question.header.case_id == case
+                && matches!(
+                    question.body["disposition"].as_str(),
+                    Some("answered" | "inconclusive" | "deferred")
+                )
+                && classifier.may_show(question, Field::Lineage, policy)
+        })
+        .flat_map(move |question| {
+            let mut seen = BTreeSet::new();
+            dependency_edges(question)
+                .into_iter()
+                .flatten()
+                .filter_map(move |edge| {
+                    let cited = edge.target;
+                    if edge.field != "evidence_refs" || !seen.insert(cited) {
+                        return None;
+                    }
+                    let previous = state.revision(cited)?;
+                    let current = state.current(cited.id)?;
+                    let current_ref = current.reference();
+                    if current_ref == cited
+                        || !classifier.may_show(previous, Field::Content, policy)
+                        || !classifier.may_show(current, Field::Content, policy)
+                    {
+                        return None;
+                    }
+                    let trigger = successor_change(state, case, cited)?;
+                    Some((
+                        question,
+                        StaleQuestionEvidence {
+                            question_ref: question.reference(),
+                            cited_evidence_ref: cited,
+                            current_evidence_ref: current_ref,
+                            trigger,
+                        },
+                    ))
+                })
+        })
+}
+
+#[derive(Serialize)]
+struct StaleQuestionLink {
+    #[serde(flatten)]
+    evidence: StaleQuestionEvidence,
+    question_title: String,
+    content_trust: Value,
+    question_argv: Vec<String>,
+    cited_evidence_argv: Vec<String>,
+    current_evidence_argv: Vec<String>,
+}
+
+impl QuestionFreshness {
+    fn collect(
+        pinned: &snapshot::Pinned,
+        case_id: Id,
+        case_argv: &[String],
+        limit: usize,
+    ) -> Option<Self> {
+        let replay = pinned.read();
+        let state = &replay.state;
+        let classifier = Classifier::new(pinned.today().unwrap_or(state));
+        let policy = AudiencePolicy::default();
+        let show = |reference: RevisionRef| {
+            crate::view_text::show_full_argv(
+                case_argv,
+                reference.id,
+                Some(reference.revision),
+                &replay.snapshot,
+            )
+        };
+        let mut links = Vec::new();
+        let mut stale_link_count = 0;
+        for (question, evidence) in stale_question_evidence(state, &classifier, &policy, case_id) {
+            stale_link_count += 1;
+            if links.len() < limit {
+                links.push(StaleQuestionLink {
+                    question_title: crate::views::record_title(question),
+                    content_trust: json!({"question_title": AUTHORED_DATA}),
+                    question_argv: show(evidence.question_ref),
+                    cited_evidence_argv: show(evidence.cited_evidence_ref),
+                    current_evidence_argv: show(evidence.current_evidence_ref),
+                    evidence,
+                });
+            }
+        }
+        (stale_link_count > 0).then(|| Self {
+            stale_link_count,
+            remaining_links: stale_link_count - links.len(),
+            links,
+            guidance: "Compare both evidence revisions and review whether the recorded resolution still holds. If that review finds a replacement answer is needed, record and resolve a follow-up question linked to this one (question add --parent), preserving the original resolution and citations.",
+        })
+    }
+
+    fn render_text(&self, text: &mut String) {
+        text.push_str(&format!(
+            "Question evidence freshness: {} stale link(s), separate from gap counts.\n",
+            self.stale_link_count,
+        ));
+        for link in &self.links {
+            let evidence = &link.evidence;
+            let label = format!(
+                "{}@{}",
+                evidence.question_ref.id, evidence.question_ref.revision
+            );
+            text.push_str(&format!(
+                "   {}: evidence {} cited revision {}, current at this snapshot revision {} ({}).\n",
+                quoted(&label, AUTHORED_DATA, &link.question_title),
+                evidence.cited_evidence_ref.id,
+                evidence.cited_evidence_ref.revision,
+                evidence.current_evidence_ref.revision,
+                evidence.trigger.describe(),
+            ));
+            for (label, argv) in [
+                ("question", &link.question_argv),
+                ("cited evidence", &link.cited_evidence_argv),
+                ("current evidence", &link.current_evidence_argv),
+            ] {
+                text.push_str(&format!("   Inspect {label}: {}\n", display_argv(argv)));
+            }
+        }
+        if self.remaining_links > 0 {
+            text.push_str(&format!(
+                "   +{} more stale link(s).\n",
+                self.remaining_links
+            ));
+        }
+        text.push_str(&format!("   {}\n", self.guidance));
+    }
 }
 
 /// The report step after close (ADR 0035 item 6, bn-2gmb): on a closed case
@@ -371,6 +544,7 @@ fn render_text(
     value: &Value,
     response: &NextResponse,
     titles: &std::collections::BTreeMap<String, String>,
+    question_freshness: Option<&QuestionFreshness>,
 ) -> String {
     let mut text = format!(
         "case {}  snapshot {}  rules {}\n",
@@ -580,6 +754,9 @@ fn render_text(
             list_all.as_deref(),
             FINISHING_ENTRY_CAP,
         ));
+    }
+    if let Some(freshness) = question_freshness {
+        freshness.render_text(&mut text);
     }
     if let Some(reason) = value["report_step"]["reason"].as_str() {
         text.push_str(&format!("Report: {reason}\n"));
@@ -927,6 +1104,7 @@ mod tests {
             &serde_json::to_value(&response).unwrap(),
             &response,
             &std::collections::BTreeMap::new(),
+            None,
         );
         assert!(rendered.contains("quality-blocked 1"));
         assert!(rendered.contains("not mean the investigation is complete"));

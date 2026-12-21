@@ -22,6 +22,7 @@ mod close_refusal;
 mod closed_case;
 mod config;
 mod demo;
+mod discover;
 mod docs;
 mod doctor;
 mod dry_run;
@@ -41,6 +42,7 @@ mod inherited_trust;
 mod init_existing;
 mod integration;
 mod journal_repair;
+mod layout_repair;
 mod lessons;
 mod lineage;
 mod logging;
@@ -206,6 +208,7 @@ pub(crate) const GROUPS: &[(&str, &[&str])] = &[
             "show",
             "explain",
             "search",
+            "discover",
             "case",
             "gaps",
             "review",
@@ -555,10 +558,10 @@ enum Commands {
     /// Print the offline docs: agents, skill, tldr and more.
     #[command(after_help = docs::AFTER_HELP)]
     Docs(docs::Args),
-    /// Rank up to three gaps to work on next.
+    /// Rank gaps and flag stale evidence links on resolved questions.
     #[command(after_help = next::AFTER_HELP)]
     Next {
-        /// Most gaps to return, from 1 to 3.
+        /// Maximum gaps and, separately, maximum stale question links to show (1 to 3).
         #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u8).range(1..=3))]
         limit: u8,
         #[command(flatten)]
@@ -627,6 +630,9 @@ enum Commands {
     /// Find records by text.
     #[command(after_help = search::AFTER_HELP)]
     Search(search::Args),
+    /// Discover workspaces and search casework under a directory
+    #[command(after_help = discover::AFTER_HELP)]
+    Discover(discover::Args),
     /// Workspace care: check, repair, migrate, config, doctor, retention, exposure.
     #[command(subcommand)]
     Workspace(WorkspaceCommand),
@@ -718,7 +724,7 @@ enum WorkspaceCommand {
     /// Verify the journal, blobs and index without repairing them.
     #[command(after_help = "Example: investigation --workspace ./casework workspace check")]
     Check,
-    /// Rebuild derived workspace data or retire settled capture staging.
+    /// Repair workspace layout, journal formatting, staging or the index.
     #[command(subcommand)]
     Repair(RepairCommand),
     /// Dry-run or apply a workspace format migration, with a verified backup first.
@@ -756,6 +762,9 @@ Next: investigation --workspace ./casework --case <CASE_ID> brief";
 
 #[derive(Subcommand)]
 enum RepairCommand {
+    /// Preview or restore empty directories and ignored lock files after checkout.
+    #[command(after_help = layout_repair::AFTER_HELP)]
+    Layout(layout_repair::Args),
     /// Rebuild the disposable index from the verified journal.
     #[command(
         after_help = "Run investigation workspace check before and after rebuilding.\nExample: investigation workspace repair index"
@@ -994,11 +1003,15 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
             &global,
         ),
         Commands::Demo(args) => demo::run(args),
+        Commands::Discover(args) => discover::run(&global, args),
         Commands::Onboard => onboard::run(&global),
         Commands::Docs(args) => docs::run(args),
         Commands::Method(command) => guide::method(command, &global),
         Commands::Workspace(WorkspaceCommand::Doctor(args)) => doctor::run(args, &global),
         Commands::Workspace(WorkspaceCommand::Config(command)) => config::run(&global, command),
+        Commands::Workspace(WorkspaceCommand::Repair(RepairCommand::Layout(args))) => {
+            layout_repair::run(&global, args)
+        }
         Commands::Integration(command) => integration::run(command),
         Commands::Archive(command) => archive::run(command, &global),
         Commands::Vault(VaultTop::ObsidianSetup(args)) => {
@@ -1161,10 +1174,12 @@ fn dispatch_open(store: &mut Store, global: &Global, command: Commands) -> Resul
                 Commands::Schema(_)
                 | Commands::Init { .. }
                 | Commands::Demo(_)
+                | Commands::Discover(_)
                 | Commands::Onboard
                 | Commands::Docs(_)
                 | Commands::Method(_)
                 | Commands::Workspace(WorkspaceCommand::Doctor(_) | WorkspaceCommand::Config(_))
+                | Commands::Workspace(WorkspaceCommand::Repair(RepairCommand::Layout(_)))
                 | Commands::Integration(_)
                 | Commands::Archive(_)
                 | Commands::Vault(VaultTop::ObsidianSetup(_))
@@ -1448,10 +1463,22 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
     let case = selection::select_case(store, global.case.as_deref())?;
     let mut prefix = workspace_argv(store.workspace());
     prefix.extend(["--case".into(), case.to_string()]);
+    let orientation = level == brief::BriefLevel::Orientation;
     let retry = brief::follow_up(&prefix, &["brief"]);
     let pinned = snapshot::resolve(store.case(case)?, &args.snapshot, retry)?;
     let replay = pinned.read();
     let today = pinned.today();
+    if orientation && let Some(since) = &args.since {
+        let mut tail = vec!["brief", "--since", since.as_str(), "--level", "compact"];
+        let pin = snapshot::pin_argv(&replay.snapshot);
+        tail.extend(pin.iter().map(String::as_str));
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            "--level orientation reads one snapshot; use --level compact with --since.",
+        )
+        .at("--level")
+        .with_argv(brief::follow_up(&prefix, &tail)));
+    }
     // The default (summary) depth: the case's state, caveats and evidence
     // without the stored record (bn-2c08).
     let mut argv = prefix.clone();
@@ -1469,6 +1496,7 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
         .current(case)
         .map(|record| views::effective_state_as_of(store, replay, &index, record, today))
         .unwrap_or_default();
+    let primary = investigation_core::brief_select::primary_outcome(&replay.state);
     let outcomes: Vec<_> = replay
         .state
         .records()
@@ -1491,6 +1519,9 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
         .iter()
         .copied()
         .chain(evidence)
+        .filter(|record| {
+            !orientation || primary.is_some_and(|primary| primary.header.id == record.header.id)
+        })
         .map(|record| {
             (
                 record.header.id,
@@ -1498,7 +1529,6 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
             )
         })
         .collect();
-    let primary = investigation_core::brief_select::primary_outcome(&replay.state);
     if let Some(primary) = primary {
         let overlay = &record_effective[&primary.header.id];
         effective.material_caveat = overlay.material_caveat.clone();
@@ -1566,7 +1596,7 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
         read_prefix: prefix.clone(),
         // A brief of the case shows citations at every level (bn-36nm: the
         // compact default keeps each quote once, in its cite line).
-        citations: if args.since.is_none() {
+        citations: if args.since.is_none() && !orientation {
             citation::citations(store, replay, today)
         } else {
             Default::default()
@@ -1579,9 +1609,7 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
     };
     // A current read also names files in the import roots that the case
     // holds no copy of (bn-2da7); the section's bytes come off the budget.
-    let unretained = pinned
-        .label()
-        .is_none()
+    let unretained = (!orientation && pinned.label().is_none())
         .then(|| unretained::section(store.workspace(), &replay.state))
         .flatten();
     let reserved = unretained.as_ref().map_or(0, |section| {
@@ -1602,7 +1630,7 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
                 }
             })
         }
-        None => brief::brief(replay, today, level, budget, &inputs),
+        None => brief::brief(replay, today, &index, level, budget, &inputs),
     }
     .map_err(|error| {
         let mut failure =
@@ -1619,6 +1647,10 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
         tail.extend(pin.iter().map(String::as_str));
         failure.with_argv(brief::follow_up(&prefix, &tail))
     })?;
+    if orientation {
+        let text = brief::orientation_text(&view);
+        return Ok(Output::new(view, text));
+    }
     let mut text = view_text::brief(&view, omitted_observation_read.as_deref());
     // Each record a batch label names shows it beside its ID, so a later
     // batch can write `@o1` without a list kept by hand (bn-164c).

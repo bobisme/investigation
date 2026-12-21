@@ -375,6 +375,8 @@ fn a_draft_is_refused_while_the_submitter_can_take_a_step_and_passes_with_a_reas
     assert_eq!(code, 0, "{stdout} {stderr}");
     let submitted: Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(submitted["stance"], "draft");
+    assert_eq!(submitted["verification"]["status"], "verified");
+    assert_eq!(submitted["finishing"], checked["finishing"]);
     let reasons = &submitted["draft_reasons"];
     assert_eq!(reasons[0]["step"], "answer_not_reviewed");
     assert_eq!(reasons[0]["gap_id"], gap.as_str());
@@ -447,6 +449,7 @@ fn a_draft_that_waits_only_on_another_reviewer_passes_as_before() {
     assert!(checked["finishing"].get("takeable").is_none(), "{checked}");
     let submitted = json_ok(cwd, AUTHOR, &["report", "submit", "draft.md"]);
     assert_eq!(submitted["draft_reasons"], serde_json::json!([]));
+    assert_eq!(submitted["finishing"], checked["finishing"]);
     // Nothing to excuse: a reason is refused.
     let (code, _, stderr) = as_actor(
         cwd,

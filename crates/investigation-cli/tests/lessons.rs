@@ -231,6 +231,11 @@ fn lessons_cross_cases_only_by_admission_and_explicit_consultation() {
             1,
             "the source case finds its own lesson"
         );
+        assert_eq!(
+            run(root, &["discover", ".", "--query", word, "--json"], None, 0)["workspaces"][0]["cases"],
+            json!([]),
+            "project discovery must not match unadmitted lessons"
+        );
     }
     let listed = run_raw(
         root,
@@ -299,6 +304,28 @@ fn lessons_cross_cases_only_by_admission_and_explicit_consultation() {
         "GATE_FAILED"
     );
     let admission = admit(json!({"kind":"human"}), 0, "admit")["created"][0]["id"].clone();
+
+    let discover = run_raw(
+        root,
+        &[
+            "discover",
+            ".",
+            "--query",
+            "zebracheck",
+            "--read-only",
+            "--json",
+        ],
+        None,
+        0,
+    );
+    assert!(!discover.contains("zebracheck tracer"), "{discover}");
+    let discover: Value = serde_json::from_str(&discover).unwrap();
+    let found = &discover["workspaces"][0]["cases"][0]["matches"][0];
+    assert_eq!(found["kind"], "lesson");
+    assert_eq!(found["rendering"], "pointer_only");
+    assert_eq!(found["excerpt"], Value::Null);
+    assert_eq!(found["lesson_pointer"]["lesson_key"], key);
+    assert_eq!(found["lesson_pointer"]["admission_ref"]["id"], admission);
 
     // Only the admitted lesson becomes visible elsewhere.
     // A cross-case search returns it as a pointer, never its text.

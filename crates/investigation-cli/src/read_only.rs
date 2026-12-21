@@ -90,6 +90,7 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
     ("review calibration", Effect::Read),
     ("review queue", Effect::Read),
     ("search", Effect::Read),
+    ("discover", Effect::Read),
     ("workspace check", Effect::Read),
     // Reads every workspace file; writes nothing, not even cache entries.
     ("workspace exposure", Effect::Read),
@@ -102,6 +103,10 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
     // mode refuses the dry run too (fail closed).
     ("workspace retention reclaim", Effect::Write),
     ("workspace repair index", Effect::Write),
+    (
+        "workspace repair layout",
+        Effect::ReadUnlessFlag(&["apply"]),
+    ),
     // A dry run by default; --apply writes a backup archive under exports/
     // (or --backup), the marker's format section and derived state.
     ("workspace migrate", Effect::ReadUnlessFlag(&["apply"])),

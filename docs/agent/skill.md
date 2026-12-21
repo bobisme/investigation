@@ -2,7 +2,7 @@
 name: investigation
 description: Use the local investigation CLI to explain failures, compare measurements or options, and hand off evidence-backed cases. Skip one-shot lookups and ordinary coding tasks.
 ---
-<!-- inv.agent-instructions.v29 -->
+<!-- inv.agent-instructions.v30 -->
 # Investigation
 
 Offline help: `investigation docs tldr` by task; `investigation docs agents`
@@ -10,7 +10,10 @@ for the full workflow. Add `--format json` for structured output.
 
 ## Find the case first
 
-Use `investigation onboard` if you don't know the workspace. In an existing
+Use `investigation discover DIR --query 'KEYWORDS'` to find prior work under
+a project directory. Omit the query to list cases. Check incomplete scans.
+For missing checkout paths, preview `investigation --workspace WS workspace repair layout`.
+Only apply a repair with authorization and an idle workspace. In an existing
 workspace, run `investigation --workspace WS case list` and
 `investigation --workspace WS search --all-cases 'KEYWORDS'` before starting.
 Reuse the case for the same question; verify search hits against their sources.
@@ -21,8 +24,10 @@ attributed with `--actor` or `AGENT`.
 
 ## Resume selectively
 
-Start with `investigation --workspace WS --case CASE_ID brief`; drill into
-relevant records with `show ID --depth summary`.
+Start with `investigation --workspace WS --case CASE_ID brief --level orientation`.
+Read other relevant answers with `show ID --depth full`. Use `next` to compare
+stale question links against the current revisions, even on closed cases.
+Check report freshness separately. Use `brief` for exact citations.
 Check omission pointers and new files marked “not retained.” Use the CLI to
 read case state. Brief and show indicate what's current, stale or disputed;
 `next` ranks open gaps. Pick a gap that could change the answer. Suggestions
@@ -84,7 +89,9 @@ units and source for each workload. Move decisive quotes with their citations
 out unchanged; delete the material blocks. Final requires a closed case with
 current, validated answers; a Draft names remaining work and what's blocking it.
 Fix findings from `report check report.md`, then `report submit report.md` with
-the same file and audience. Carry any checked `--draft-reason STEP=TEXT` into
+the same file and audience. `report publish` is an alias; run only one.
+Verify readback before handoff. If the write committed but verification failed,
+inspect the receipt's exact revision before retrying. Carry any checked `--draft-reason STEP=TEXT` into
 submission. Recheck and resubmit after revisions. For an internal report, pair
 it with `export --kind web --audience internal --out case`.
 

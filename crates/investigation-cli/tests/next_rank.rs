@@ -336,3 +336,185 @@ fn a_lone_option_cell_is_ranked_by_its_narrower_value_with_a_stop_offer() {
         assert_eq!(schema["name"], alternative["operation"]);
     }
 }
+
+#[test]
+fn next_explains_stale_question_links_in_a_closed_case_with_no_gaps() {
+    let mut fixture = Fixture::new();
+    let note = |statement: &str| {
+        json!({
+            "value":{"kind":"text","statement":statement},
+            "basis":{"kind":"assertion","assertion":statement,"context":null},
+            "extraction_method":null,"validity":"unknown","quality":[],"limitations":[],
+            "evidence_kind":"observational","variables_changed":[],"observed_at":null,
+        })
+    };
+    let evidence = fixture.created("observation.add", note("The wait was thirty seconds."));
+    let resolve = |fixture: &mut Fixture, wording: &str| {
+        let open = fixture.created(
+            "question.create",
+            json!({"wording":wording,"importance":"normal"}),
+        );
+        let receipt = fixture.submit(
+            "question.resolve",
+            json!({"question_ref":open,"disposition":"answered","reason":"The log records it.",
+                   "answer":"Thirty seconds.","evidence_refs":[evidence]}),
+        );
+        json!({"id":receipt["updated"][0]["id"],"revision":receipt["updated"][0]["revision"]})
+    };
+    let question = resolve(&mut fixture, "How long was the wait?");
+    let private_question = resolve(&mut fixture, "Which duration was reported?");
+    run(
+        &fixture.root,
+        &[
+            "--case",
+            &fixture.case,
+            "--actor",
+            "agent:rank",
+            "case",
+            "close",
+            "--outcome",
+            "inconclusive",
+            "--reason",
+            "We could not establish the cause.",
+            "--reopen-condition",
+            "A trace of a slow request is retained.",
+            "--retrospective-waived",
+            "Only a duration was recorded.",
+            "--command-id",
+            "close-ranked-case",
+            "--json",
+        ],
+        None,
+        0,
+    );
+    let before = fixture.next();
+    assert!(before.get("question_freshness").is_none(), "{before}");
+
+    let mut correction = note("The wait was three seconds.");
+    correction["observation_ref"] = evidence.clone();
+    correction["revision_reason"] = json!("Corrected the duration.");
+    let corrected = fixture.submit("observation.correct", correction);
+    let current =
+        json!({"id":corrected["updated"][0]["id"],"revision":corrected["updated"][0]["revision"]});
+
+    let next = run(
+        &fixture.root,
+        &["--case", &fixture.case, "next", "--limit", "1", "--json"],
+        None,
+        0,
+    );
+    assert!(next["report_step"].is_object(), "{next}");
+    assert_eq!(next["recommendations"], json!([]));
+    let gaps = follow(&fixture.root, &next["frontier_argv"]);
+    assert_eq!(gaps["inventory_total"], 0, "{gaps}");
+    assert_eq!(next["counts"]["stale_due_to_revision"], 0);
+
+    let freshness = &next["question_freshness"];
+    assert_eq!(freshness["stale_link_count"], 2, "{next}");
+    assert_eq!(freshness["remaining_links"], 1);
+    assert_eq!(freshness["links"].as_array().unwrap().len(), 1);
+    let link = &freshness["links"][0];
+    assert_eq!(link["question_ref"], question);
+    assert_eq!(link["question_title"], "How long was the wait?");
+    assert_eq!(link["cited_evidence_ref"], evidence);
+    assert_eq!(link["current_evidence_ref"], current);
+    assert_eq!(link["trigger"]["kind"], "material_revision");
+    assert!(
+        freshness["guidance"]
+            .as_str()
+            .unwrap()
+            .contains("If that review")
+    );
+
+    let text = Command::new(env!("CARGO_BIN_EXE_investigation"))
+        .current_dir(&fixture.root)
+        .args([
+            "--case",
+            &fixture.case,
+            "next",
+            "--limit",
+            "1",
+            "--format",
+            "text",
+        ])
+        .output()
+        .unwrap();
+    assert!(text.status.success());
+    let text = String::from_utf8(text.stdout).unwrap();
+    for needle in [
+        "How long was the wait?",
+        "cited revision 1, current at this snapshot revision 2",
+        "Inspect current evidence:",
+        "+1 more stale link(s).",
+        "If that review finds a replacement answer is needed",
+        "Counts: source 0, external 0, quality-blocked 0, stale 0",
+    ] {
+        assert!(text.contains(needle), "missing {needle:?}: {text}");
+    }
+
+    fn pinned_next(fixture: &Fixture, view: &Value) -> Value {
+        let sequence = view["snapshot"]["sequence"].to_string();
+        let hash = view["snapshot"]["head_hash"].as_str().unwrap();
+        run(
+            &fixture.root,
+            &[
+                "--case",
+                &fixture.case,
+                "next",
+                "--json",
+                "--snapshot",
+                &sequence,
+                "--head-hash",
+                hash,
+            ],
+            None,
+            0,
+        )
+    }
+    let old = pinned_next(&fixture, &before);
+    assert_eq!(old["historical"], true);
+    assert!(old.get("question_freshness").is_none(), "{old}");
+
+    // A later write must not change the evidence reached by the printed reads.
+    let mut correction = note("The wait was two seconds.");
+    correction["observation_ref"] = current.clone();
+    correction["revision_reason"] = json!("Rounded using the wrong clock.");
+    let latest = fixture.submit("observation.correct", correction);
+    for (key, reference) in [
+        ("question_argv", &question),
+        ("cited_evidence_argv", &evidence),
+        ("current_evidence_argv", &current),
+    ] {
+        let shown = follow(&fixture.root, &link[key]);
+        assert_eq!(shown["snapshot"], next["snapshot"], "{shown}");
+        assert_eq!(shown["record"]["header"]["id"], reference["id"], "{shown}");
+        assert_eq!(
+            shown["record"]["header"]["revision"], reference["revision"],
+            "{shown}"
+        );
+    }
+
+    // Today's classification applies even to a historical `next` read.
+    fixture.submit(
+        "classification.raise",
+        json!({"subject_ref":private_question,"level":"restricted","reason":"Internal question."}),
+    );
+    let redacted = pinned_next(&fixture, &next);
+    assert_eq!(
+        redacted["question_freshness"]["stale_link_count"], 1,
+        "{redacted}"
+    );
+    assert!(
+        !redacted
+            .to_string()
+            .contains("Which duration was reported?")
+    );
+    let latest =
+        json!({"id":latest["updated"][0]["id"],"revision":latest["updated"][0]["revision"]});
+    fixture.submit(
+        "classification.raise",
+        json!({"subject_ref":latest,"level":"restricted","reason":"Internal evidence."}),
+    );
+    let redacted = pinned_next(&fixture, &next);
+    assert!(redacted.get("question_freshness").is_none(), "{redacted}");
+}

@@ -2148,6 +2148,13 @@ fn a_submitted_report_reads_back_and_a_second_submit_is_a_revision() {
         "{stdout}"
     );
     assert!(stdout.contains("Final, 13 records cited"), "{stdout}");
+    assert!(
+        stdout.contains(&format!(
+            "Readback verified: {}, exact checked bytes.",
+            investigation_core::report_ops::text_digest(&text)
+        )),
+        "{stdout}"
+    );
     assert!(stdout.contains("report request-review rpt-"), "{stdout}");
     let report = stdout
         .split_whitespace()
@@ -2215,6 +2222,188 @@ fn a_submitted_report_reads_back_and_a_second_submit_is_a_revision() {
     assert_eq!(
         code, 5,
         "a public report citing internal records is refused\n{stdout}\n{stderr}"
+    );
+}
+
+#[test]
+fn report_publish_reads_back_the_exact_revision_and_is_a_write_alias() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pkg_cost_case(cwd);
+    write_sample(cwd, "pkg-cost.md", &ids);
+    // Check and readback must preserve the original line endings.
+    let file = cwd.join("pkg-cost.md");
+    let text = std::fs::read_to_string(&file)
+        .unwrap()
+        .replace('\n', "\r\n");
+    std::fs::write(&file, &text).unwrap();
+
+    let (code, stdout, stderr) = run(
+        cwd,
+        &[
+            "--workspace",
+            "casework",
+            "--read-only",
+            "--format",
+            "json",
+            "report",
+            "publish",
+            "pkg-cost.md",
+        ],
+        None,
+    );
+    assert_ne!(code, 0, "{stdout}\n{stderr}");
+    let refused: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(
+        refused["error"]["actual"]["command"], "report submit",
+        "{refused}"
+    );
+    assert!(
+        refused["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("READ_ONLY_REFUSED")
+    );
+    assert!(
+        !json_as(cwd, ACTOR, &["report", "list"])
+            .to_string()
+            .contains("rpt-")
+    );
+
+    let published = json_as(cwd, ACTOR, &["report", "publish", "pkg-cost.md"]);
+    assert_eq!(published["result"], "report_submitted", "{published}");
+    assert_eq!(published["report"]["revision"], 1, "{published}");
+    assert_eq!(
+        published["verification"]["status"], "verified",
+        "{published}"
+    );
+    assert_eq!(
+        published["current_report"], published["report"],
+        "{published}"
+    );
+    assert_eq!(
+        published["digest"],
+        investigation_core::report_ops::text_digest(&text)
+    );
+    let id = published["report"]["id"].as_str().unwrap();
+    let at = json_as(cwd, ACTOR, &["show", id, "--at", "1", "--depth", "full"]);
+    let body = &at["record"]["body"];
+    assert_eq!(body["text"].as_str().unwrap().as_bytes(), text.as_bytes());
+    assert_eq!(published["digest"], body["digest"]);
+    assert_eq!(published["bytes"], body["bytes"]);
+    assert_eq!(show(cwd, id)["record"]["header"]["revision"], 1);
+}
+
+#[test]
+fn report_publish_reports_question_link_issues_without_refusing_a_draft() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let pool = pool_case(cwd);
+    let items = batch(
+        cwd,
+        &format!(
+            "question: question add 'Did the pool time out?'\n\
+             finding: conclusion add 'The pool timed out' --support {} --scope 'This log' --caveat 'Timeout seen on one node'\n",
+            pool["o2"],
+        ),
+    );
+    let question = &items["question"];
+    let evidence = &pool["o2"];
+    json_as(
+        cwd,
+        ACTOR,
+        &[
+            "question",
+            "resolve",
+            question,
+            "--answer",
+            "Yes",
+            "--evidence",
+            evidence,
+        ],
+    );
+    let correction = json_as(
+        cwd,
+        ACTOR,
+        &[
+            "observation",
+            "correct",
+            evidence,
+            "The pool logged a timeout",
+            "--reason",
+            "Specify what the log shows",
+        ],
+    );
+    let finding = &items["finding"];
+    let text = format!(
+        "# What held the connection\n\n\
+         **Draft.** Case `{case}`. Answers `{c1}` and `{finding}`.\n\n\
+         The job held conn-7, and the log showed a timeout. One log of one night. \
+         Timeout seen on one node.\n\n\
+         - `{h1}` is confirmed.\n\
+         - `{h2}`, a pool too small, is ruled out.\n",
+        case = pool["case"],
+        c1 = pool["c1"],
+        h1 = pool["h1"],
+        h2 = pool["h2"],
+    );
+    std::fs::write(cwd.join("draft.md"), text).unwrap();
+    let mut args = vec!["report", "publish", "draft.md"];
+    let reasons = excused(cwd, "draft.md", &["--actor", ACTOR]);
+    args.extend(reasons.iter().map(String::as_str));
+    let published = json_as(cwd, ACTOR, &args);
+    assert_eq!(published["verification"]["status"], "verified");
+    assert_eq!(published["stance"], "draft");
+    let links = &published["question_links"];
+    assert_eq!(
+        links["findings_without_visible_question_links"],
+        json!([{"id": finding, "revision": 1}]),
+        "{links}"
+    );
+    let stale = &links["stale_evidence_links"][0];
+    assert_eq!(stale["question_ref"]["id"], question.as_str(), "{stale}");
+    assert_eq!(
+        stale["cited_evidence_ref"],
+        json!({"id": evidence, "revision": 1})
+    );
+    assert_eq!(
+        stale["current_evidence_ref"]["revision"],
+        correction["updated"][0]["revision"]
+    );
+    assert_eq!(stale["trigger"]["kind"], "material_revision");
+
+    let raise = json!({
+        "schema_version": "inv.command.v1",
+        "command_id": "restrict-stale-question",
+        "case_id": pool["case"],
+        "actor": ACTOR,
+        "preconditions": [],
+        "operations": [{"op": "classification.raise", "payload": {
+            "subject_ref": stale["question_ref"],
+            "level": "restricted",
+            "reason": "Contains a private resolution"
+        }}]
+    });
+    let (code, stdout, stderr) = run(
+        cwd,
+        &["--workspace", "casework", "record", "--input", "-"],
+        Some(&raise.to_string()),
+    );
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let mut args = vec!["report", "publish", "draft.md"];
+    let reasons = excused(cwd, "draft.md", &["--actor", ACTOR]);
+    args.extend(reasons.iter().map(String::as_str));
+    let republished = json_as(cwd, ACTOR, &args);
+    assert_eq!(republished["report"]["revision"], 2, "{republished}");
+    assert_eq!(
+        republished["question_links"]["stale_evidence_links"],
+        json!([]),
+        "{republished}"
+    );
+    assert!(
+        !republished["question_links"]
+            .to_string()
+            .contains(question.as_str())
     );
 }
 

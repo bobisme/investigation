@@ -62,6 +62,10 @@ const STAGING_VERSION: &str = "inv.capture-staging.v1";
 const RUN_ALIAS: &str = "run";
 const CASE_ALIAS: &str = "case";
 
+pub(crate) fn is_capture_run(record: &Record) -> bool {
+    record.header.id.kind() == Kind::Run && record.body.get("capture").is_some()
+}
+
 /// Version tag of a capture request in the journal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CaptureProtocol {
@@ -321,7 +325,7 @@ impl<F: DurableFs> Store<F> {
         let mut handles = Vec::new();
         for (&case_id, case) in &replay.cases {
             for record in case.state.records() {
-                if record.header.id.kind() != Kind::Run || record.body.get("capture").is_none() {
+                if !is_capture_run(record) {
                     continue;
                 }
                 let run_id = record.header.id;

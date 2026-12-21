@@ -249,6 +249,7 @@ const TEACH: &[Teach] = &[
     t!(&["objection", "list"], ["investigation --workspace ./casework objection list"], "investigation --workspace ./casework show <OBJ_ID>"),
     t!(&["review", "submit"], ["investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Re-read the cited log lines' --isolation fresh_context_unblinded --caveat 'One log source' --saw-conclusion yes --new-evidence no", "investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Checked the objection against the log' --isolation fresh_context_unblinded --answers <OBJ_ID>", "investigation --workspace ./casework review submit <CONCL_ID> --verdict objects --method 'Checked the follow-up against the log' --isolation fresh_context_unblinded --obtainable <OBJ_ID>=yes"], "investigation --workspace ./casework conclusion validate <CONCL_ID> --review <REV_ID>", REVIEWING),
     t!(&["search"], [], "investigation --workspace ./casework show <ID>"),
+    t!(&["discover"], [], "investigation --workspace ./casework --case <ID> brief"),
     t!(&["workspace"], ["investigation --workspace ./casework workspace check", "investigation --workspace ./casework workspace doctor"], "investigation --workspace ./casework workspace check"),
     t!(&["workspace", "check"], [], "investigation --workspace ./casework workspace repair index"),
     t!(&["workspace", "repair"], ["investigation --workspace ./casework workspace repair index"], "investigation --workspace ./casework workspace check"),

@@ -236,6 +236,260 @@ fn omitted<'a>(brief: &'a Value, section: &str) -> Option<&'a Value> {
         .find(|entry| entry["section"] == section)
 }
 
+#[test]
+fn brief_orientation_prioritizes_scope_reviews_and_what_would_change_the_answer() {
+    let mut work = Casework::start();
+    let observations = work.observations(6);
+    let mut answer = Casework::conclusion(
+        "The queue met the latency limit.",
+        &observations,
+        "Only one benchmark run.",
+    );
+    answer["would_change"] = json!(["A compatible repeat crosses the limit."]);
+    let conclusion = ids(&work.record(vec![("conclusion.create", answer)]))[0].clone();
+    let reviewed = run(
+        work.root(),
+        &[
+            "review",
+            "submit",
+            &conclusion,
+            "--verdict",
+            "supports",
+            "--method",
+            "Re-checked the captured result",
+            "--isolation",
+            "same_session_self_review",
+            "--actor",
+            ACTOR,
+            "--json",
+        ],
+        0,
+    );
+    let review = ids(&reviewed)[0].clone();
+    let (orientation, bytes) = work.brief(&["--level", "orientation"]);
+    assert_eq!(orientation["level"], "orientation");
+    assert_eq!(orientation["answer"]["id"], conclusion);
+    assert_eq!(orientation["answer"]["scope"], "The recorded benchmark.");
+    assert_eq!(
+        orientation["answer"]["reversal"],
+        "A compatible repeat crosses the limit."
+    );
+    assert_eq!(
+        orientation["material_caveat"]["value"],
+        "Only one benchmark run."
+    );
+    let independence = &orientation["answer"]["review_independence"];
+    assert_eq!(independence["low_independence_count"], 1);
+    assert_eq!(independence["reviews"][0]["review_ref"]["id"], review);
+    assert_eq!(independence["reviews"][0]["self_review"], true);
+    assert_eq!(orientation["evidence_refs"].as_array().unwrap().len(), 3);
+    assert!(orientation["evidence_refs_omitted"].as_u64().unwrap() >= 3);
+    assert!(orientation.get("citations").is_none());
+    for pointer in ["evidence_argv", "report_argv", "next_argv"] {
+        let (detail, _) = follow(work.root(), &orientation[pointer]);
+        for field in ["sequence", "head_hash"] {
+            assert_eq!(
+                detail["snapshot"][field], orientation["snapshot"][field],
+                "{pointer}"
+            );
+        }
+    }
+    let limit = bytes.to_string();
+    assert_eq!(
+        work.brief(&["--level", "orientation", "--max-bytes", &limit])
+            .1,
+        bytes
+    );
+    let refused = run(
+        work.root(),
+        &[
+            "brief",
+            "--level",
+            "orientation",
+            "--max-bytes",
+            "10",
+            "--json",
+        ],
+        2,
+    );
+    assert_eq!(refused["error"]["code"], "BUDGET_TOO_SMALL");
+    let (repaired, _) = follow(work.root(), &refused["error"]["repair"]["argv"]);
+    assert_eq!(repaired, orientation);
+
+    let orientation_text = Command::new(env!("CARGO_BIN_EXE_investigation"))
+        .current_dir(work.root())
+        .args(["brief", "--level", "orientation", "--format", "text"])
+        .output()
+        .unwrap();
+    assert!(orientation_text.status.success());
+    let text = String::from_utf8(orientation_text.stdout).unwrap();
+    assert!(text.contains("self-review (low independence)"), "{text}");
+    assert!(text.contains("Answer scope [authored_data]"), "{text}");
+    assert!(text.contains("Report read: investigation "), "{text}");
+    assert!(text.len() < 2400, "{text}");
+    let (compact, _) = work.brief(&["--level", "compact"]);
+    assert_eq!(
+        compact["outcomes"][0]["reviews"][0]["low_independence"],
+        true
+    );
+
+    let (standard, _) = work.brief(&[]);
+    assert_eq!(standard["level"], "standard");
+    let delta = run(
+        work.root(),
+        &["brief", "--level", "orientation", "--since", "1", "--json"],
+        2,
+    );
+    assert_eq!(delta["error"]["code"], "INVALID_INPUT");
+    let (delta, _) = follow(work.root(), &delta["error"]["repair"]["argv"]);
+    assert_eq!(delta["result"], "brief_delta");
+}
+
+#[test]
+fn brief_orientation_lists_other_visible_answers_and_counts_only_visible_omissions() {
+    let mut work = Casework::start();
+    let observations = work.observations(1);
+    let answers = ids(&work.record(
+        (0..6)
+            .map(|index| {
+                (
+                    "conclusion.create",
+                    Casework::conclusion(
+                        &format!("Finding {index}: {}", "results within scope. ".repeat(8)),
+                        &observations,
+                        "One run.",
+                    ),
+                )
+            })
+            .collect(),
+    ));
+    let (before, _) = work.brief(&["--level", "orientation"]);
+    assert_eq!(before["answer"]["id"], answers[5]);
+    assert_eq!(before["other_answers_omitted"], 2);
+    assert_eq!(
+        before["other_answers"][0]["answer_ref"],
+        exact(&answers[4], 1)
+    );
+    let hint = before["other_answers"][0]["hint"].as_str().unwrap();
+    assert!(
+        hint.starts_with("Finding 4:") && hint.ends_with('…'),
+        "{hint}"
+    );
+    let (all, _) = follow(work.root(), &before["other_answers_argv"]);
+    assert_eq!(all["snapshot"], before["snapshot"]);
+    assert_eq!(all["outcomes"].as_array().unwrap().len(), answers.len());
+
+    let sequence = before["snapshot"]["sequence"].to_string();
+    work.record(vec![(
+        "classification.raise",
+        json!({"subject_ref":exact(&answers[4], 1),"level":"restricted","reason":"Private answer."}),
+    )]);
+    let (pinned, _) = work.brief(&["--level", "orientation", "--snapshot", &sequence]);
+    assert_eq!(pinned["other_answers_omitted"], 1);
+    assert_eq!(
+        pinned["other_answers"][0]["answer_ref"],
+        exact(&answers[3], 1)
+    );
+    assert!(!pinned.to_string().contains(&answers[4]), "{pinned}");
+    assert!(!pinned.to_string().contains("Finding 4:"), "{pinned}");
+}
+
+#[test]
+fn brief_orientation_labels_visible_reports_and_next_shows_both_stale_questions() {
+    let mut work = Casework::start();
+    let evidence = work.observations(1)[0].clone();
+    for wording in ["Which duration did we record?", "How fast was the queue?"] {
+        let question = ids(&work.record(vec![(
+            "question.create",
+            json!({"wording":wording,"importance":"normal"}),
+        )]))[0]
+            .clone();
+        work.record(vec![(
+            "question.resolve",
+            json!({"question_ref":exact(&question, 1),"disposition":"answered",
+                "reason":"The log records it.","answer":"18.7 ms.","evidence_refs":[exact(&evidence, 1)]}),
+        )]);
+    }
+    let submit = |work: &mut Casework, audience: &str, stance: &str, report_ref: Value| {
+        let text = format!("# {audience} queue report");
+        let digest = investigation_core::report_ops::text_digest(&text);
+        let (brief, _) = work.brief(&["--level", "orientation"]);
+        work.record(vec![(
+            "report.submit",
+            json!({"report_ref":report_ref,"audience":audience,"stance":stance,"text":text,
+                "digest":digest,"snapshot":brief["snapshot"]["sequence"],"verdict":"pass",
+                "cited_refs":if audience == "internal" { json!([exact(&evidence, 1)]) } else { json!([]) },
+                "warnings":[]}),
+        )])
+    };
+    let internal = ids(&submit(&mut work, "internal", "draft", Value::Null))[0].clone();
+    submit(&mut work, "internal", "final", exact(&internal, 1));
+    let public = ids(&submit(&mut work, "public", "draft", Value::Null))[0].clone();
+    let restricted = ids(&submit(&mut work, "restricted", "final", Value::Null))[0].clone();
+    let (before, _) = work.brief(&["--level", "orientation"]);
+    assert_eq!(before["report_ref"], exact(&internal, 2));
+    assert_eq!(before["reports"].as_array().unwrap().len(), 2);
+    assert_eq!(before["reports"][0]["stance"], "final");
+    assert_eq!(before["reports"][0]["audience"], "internal");
+    assert_eq!(before["reports"][0]["freshness"], "current");
+    assert_eq!(before["reports"][1]["report_ref"], exact(&public, 1));
+    assert_eq!(before["reports"][1]["stance"], "draft");
+    assert!(!before.to_string().contains(&restricted), "{before}");
+    for report in before["reports"].as_array().unwrap() {
+        let (shown, _) = follow(work.root(), &report["read_argv"]);
+        assert_eq!(shown["id"], report["report_ref"]["id"]);
+        assert_eq!(shown["basis_revision"], report["report_ref"]["revision"]);
+        assert_eq!(shown["snapshot"], before["snapshot"]);
+    }
+
+    let mut correction = work.observation("7.1");
+    correction["observation_ref"] = exact(&evidence, 1);
+    correction["revision_reason"] = json!("Corrected the measurement.");
+    work.record(vec![("observation.correct", correction)]);
+    let (current, _) = work.brief(&["--level", "orientation"]);
+    assert_eq!(current["reports"][0]["freshness"], "needs_review");
+    assert_eq!(current["reports"][1]["freshness"], "current");
+    let (next, _) = follow(work.root(), &current["next_argv"]);
+    assert_eq!(next["snapshot"], current["snapshot"]);
+    assert_eq!(
+        next["question_freshness"]["links"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_investigation"))
+        .current_dir(work.root())
+        .args(["brief", "--level", "orientation", "--format", "text"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        text.contains(&format!(
+            "Report (internal) {internal}@2: final as submitted; freshness needs_review"
+        )),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!(
+            "Report (public) {public}@1: draft as submitted; freshness current"
+        )),
+        "{text}"
+    );
+    assert!(!text.contains(&restricted), "{text}");
+
+    let sequence = current["snapshot"]["sequence"].to_string();
+    work.record(vec![(
+        "classification.raise",
+        json!({"subject_ref":exact(&internal, 2),"level":"restricted","reason":"Private report."}),
+    )]);
+    let (pinned, _) = work.brief(&["--level", "orientation", "--snapshot", &sequence]);
+    assert_eq!(pinned["report_ref"], exact(&public, 1));
+    assert_eq!(pinned["reports"].as_array().unwrap().len(), 1);
+    assert!(!pinned.to_string().contains(&internal), "{pinned}");
+}
+
 /// Measure an envelope without making its invariant depend on the host path.
 ///
 /// Production argv stay exact and runnable. This clone is only for the fixed
@@ -817,6 +1071,28 @@ fn a_historical_read_of_a_since_withdrawn_artifact_reports_it_unavailable() {
     );
     assert!(sequence_only > 0);
 
+    let (orientation, _) = work.brief(&["--level", "orientation", "--snapshot", &sequence]);
+    assert_eq!(orientation["snapshot"], *snapshot);
+    assert_eq!(orientation["historical"], true);
+    assert_eq!(orientation["answer"]["effective_status"], "needs_review");
+    assert!(
+        orientation["material_caveat"]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("withdrawn")
+    );
+    let (current, _) = work.brief(&["--level", "orientation"]);
+    assert!(
+        current["freshness"]["affected"]
+            .as_array()
+            .is_some_and(|items| !items.is_empty()),
+        "{current}"
+    );
+    assert!(
+        current["freshness"]["answer_link"]["cause"].is_object(),
+        "{current}"
+    );
+
     // Disclosure follows today's classification, even for an earlier snapshot.
     work.record(vec![(
         "classification.raise",
@@ -826,6 +1102,28 @@ fn a_historical_read_of_a_since_withdrawn_artifact_reports_it_unavailable() {
     assert_eq!(restricted["content_state"], "restricted");
     let (brief, _) = work.brief(&["--snapshot", &sequence, "--level", "deep"]);
     assert!(!brief.to_string().contains("4217.0"), "{brief}");
+    let (orientation, _) = work.brief(&["--snapshot", &sequence, "--level", "orientation"]);
+    assert!(
+        orientation["evidence_refs"].as_array().unwrap().is_empty(),
+        "{orientation}"
+    );
+    assert!(
+        !orientation.to_string().contains(&observation),
+        "{orientation}"
+    );
+    let conclusion = ids(&point)[0].clone();
+    work.record(vec![(
+        "classification.raise",
+        json!({"subject_ref":exact(&conclusion, 1),"level":"restricted","reason":"Unannounced outcome."}),
+    )]);
+    let (orientation, _) = work.brief(&["--snapshot", &sequence, "--level", "orientation"]);
+    assert_eq!(orientation["answer"]["content_state"], "restricted");
+    assert!(
+        !orientation
+            .to_string()
+            .contains("The queue met the latency limit."),
+        "{orientation}"
+    );
 
     let mismatch = run(
         &root,

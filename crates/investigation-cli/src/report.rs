@@ -69,7 +69,7 @@ pub(crate) enum Command {
     #[command(after_help = crate::report_check::AFTER_HELP)]
     Check(crate::report_check::Args),
     /// Record a report the check passes as the case's report for the audience; a new submit is a new revision.
-    #[command(after_help = crate::report_submit::SUBMIT_AFTER_HELP)]
+    #[command(visible_alias = "publish", after_help = crate::report_submit::SUBMIT_AFTER_HELP)]
     Submit(crate::report_submit::SubmitArgs),
     /// Ask for a review of a submitted report.
     #[command(after_help = crate::report_submit::REQUEST_REVIEW_AFTER_HELP)]

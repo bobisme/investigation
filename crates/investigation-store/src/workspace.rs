@@ -759,15 +759,27 @@ impl Workspace {
 
         let config_path = root.join(CONFIG_FILE);
         ensure_regular_file(&config_path)?;
-        let config_text = read_text(&config_path)?;
-        let config: WorkspaceConfig = toml::from_str(&config_text)
-            .map_err(|error| WorkspaceError::InvalidConfig(error.to_string()))?;
-        config.validate()?;
-
+        let config = read_bytes(&config_path)?;
+        ensure_directory(&root.join("state"))?;
         let marker_path = root.join(GENESIS_FILE);
         ensure_regular_file(&marker_path)?;
         let bytes = read_bytes(&marker_path)?;
-        let value = investigation_core::input::parse_request(&bytes)
+        let workspace = Self::from_layout_manifest(root, &config, &bytes)?;
+        verify_layout(&workspace.root, &workspace.config.vault_policy, reading)?;
+        Ok(workspace)
+    }
+
+    fn from_layout_manifest(
+        root: PathBuf,
+        config: &[u8],
+        marker: &[u8],
+    ) -> Result<Self, WorkspaceError> {
+        let config_text = std::str::from_utf8(config)
+            .map_err(|error| WorkspaceError::InvalidConfig(error.to_string()))?;
+        let config: WorkspaceConfig = toml::from_str(config_text)
+            .map_err(|error| WorkspaceError::InvalidConfig(error.to_string()))?;
+        config.validate()?;
+        let value = investigation_core::input::parse_request(marker)
             .map_err(|error| WorkspaceError::InvalidGenesis(error.to_string()))?;
         // The format is read before the strict decode, so a marker a newer
         // program wrote is explained instead of only rejected.
@@ -803,8 +815,6 @@ impl Workspace {
         if let Some(vault) = &config.vault_policy.existing_vault {
             check_vault_apart(vault, &root)?;
         }
-        verify_layout(&root, &config.vault_policy, reading)?;
-
         Ok(Self {
             state_dir: root.join("state"),
             root,
@@ -1380,6 +1390,7 @@ impl std::error::Error for WorkspaceError {
 mod config_keys;
 mod fork;
 pub mod format;
+pub mod layout_repair;
 mod local_actor;
 pub use config_keys::CONFIG_FILE_NAME;
 pub use fork::{ForkMarker, MAX_FORK_CASES};

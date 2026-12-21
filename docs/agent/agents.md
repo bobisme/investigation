@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v29 -->
+<!-- inv.agent-instructions.v30 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -8,6 +8,8 @@ lookups and ordinary coding tasks. (Some installs add the alias `inv`.)
 
 Output is text; add `--format json` to a command only when you need one JSON
 object. Start with `investigation onboard`; it prints the next valid command.
+To search across workspaces under the current directory, use
+`investigation discover . --query 'KEYWORDS'`. Check for incomplete scans.
 With no workspace yet, run
 `investigation start 'QUESTION' --attach FILE --actor agent:NAME`: it creates
 `./casework` (the working directory is its import root, with no vault) and
@@ -223,8 +225,9 @@ releases a live one.
 
 If stuck: `investigation method show stalled` and `investigation gaps list`. If
 auditing: `investigation gaps audit`, then `investigation method show blindspot`.
-If taking over: `investigation brief`, then `investigation next`; cite from
-brief's cite lines. Also read the files beside the workspace that the case
+If taking over: `investigation brief --level orientation`, then `investigation next`.
+Check stale question links even when the report is current. Run
+`investigation brief` for cite lines. Also read the files beside the workspace that the case
 has not retained; a file added after the last record may change the answer. Summaries
 and retrospectives can contain opinions; only linked evidence and accepted
 assessments justify claims. No lesson silently changes a method pack.

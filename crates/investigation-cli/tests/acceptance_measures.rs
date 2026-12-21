@@ -341,6 +341,10 @@ const NOT_CASE_TARGETED: &[(&str, &str)] = &[
         "publishes a verified archive as a new workspace",
     ),
     (
+        "workspace repair layout",
+        "restores missing directories and coordination locks without writing case events",
+    ),
+    (
         "workspace repair index",
         "rebuilds the disposable index and records nothing; the fuzz runs it and checks every journal is unchanged",
     ),

@@ -57,6 +57,10 @@ const TASKS: &[Task] = &[
         commands: &["investigation --workspace ./casework note add 'TEXT' --on <RECORD_ID>"],
     },
     Task {
+        heading: "Find casework under an explicit project directory",
+        commands: &["investigation discover ./projects --query 'connection pool'"],
+    },
+    Task {
         heading: "Resume: read the case, then its next gaps",
         commands: &[
             "investigation --workspace ./casework brief",

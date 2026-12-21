@@ -55,7 +55,19 @@ When no workspace encloses the working directory, `start` creates `./casework` w
 
 To learn on a worked case first, `investigation demo ./demo-case --scenario choice` builds a tutorial workspace with real IDs (scenarios `debug`, `performance`, `research` and `choice`) and prints the tutorial path of plan §17.5, which its help lists too. The same scenario always gives the same bytes, and the workspace marker says it is a demo. The [method walkthroughs](docs/walkthroughs/README.md) explain each scenario step by step; CI runs every command in them.
 
-For a Git checkout with recorded cases, run `investigation --workspace ./notes/investigations --read-only web` directly. Reads tolerate empty directories omitted by Git. Use `investigation --workspace ./notes/investigations --read-only workspace check` to verify the case journals and retained blobs. Writes still require the full workspace layout.
+For a Git checkout with recorded cases, run `investigation --workspace ./notes/investigations --read-only web` directly. Reads tolerate empty directories omitted by Git. If the checkout also omitted lock files, or you need to write, preview `investigation --workspace ./notes/investigations workspace repair layout`. Stop other processes using that workspace before restoring missing locks. Add `--apply` to create the listed directories and locks. Repair cannot replace lost journals or evidence. Run `investigation --workspace ./notes/investigations --read-only workspace check` to verify the case journals and retained blobs.
+
+### Pick up an existing investigation
+
+```sh
+investigation discover ./notes/investigations --query 'build time'
+investigation --workspace PATH --case CASE_ID brief --level orientation
+investigation --workspace PATH --case CASE_ID next
+```
+
+Omit `--query` to list cases under the directory, including nested workspaces. Discovery reports unreadable workspaces and scan limits. Search covers titles, conclusions and admitted lessons; a lesson match points to the consultation workflow. Use the path and ID together. The short orientation view gives the leading answer, its limits, review status and commands for deeper reads. `next` flags stale question links separately from open gaps. Compare the cited and current evidence before relying on an earlier resolution.
+
+For a written handoff, `investigation --workspace PATH --case CASE_ID report publish FILE` is another spelling of `report submit FILE`. Both check the Markdown, record it locally and verify the exact revision against the checked bytes. Run only one. A committed receipt with an unavailable readback calls for inspection before retrying. Keep the same audience and give `--reason` when revising.
 
 Run `investigation --workspace casework web` to read a case in the browser. The read-only viewer shows how long ago each case changed, newest first. Search by topic, workload, case ID or bone. Filter by stage to find cases that need review or closure. An active case stays open until someone explicitly pauses or closes it. `All cases` returns to the same list. Use `--case ID` to open a single case, `--port N` to choose the port or `--no-open` to print the URL without opening it.
 

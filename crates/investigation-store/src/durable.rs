@@ -539,13 +539,7 @@ type TryLock = fn(&File) -> Result<(), std::fs::TryLockError>;
 impl CommitLock {
     /// The exclusive lock: no other holder, shared or exclusive.
     pub fn acquire(path: &Path, timeout: Duration) -> Result<Self, LockError> {
-        let file = open_lock(path)?;
-        let start = Instant::now();
-        wait_for(&file, File::try_lock, start, timeout)?;
-        Ok(Self {
-            _file: file,
-            waited: start.elapsed(),
-        })
+        Self::acquire_files(open_lock(path)?, None, timeout, false)
     }
 
     /// [`Self::acquire`] with writer preference over [`Self::acquire_shared`].
@@ -573,17 +567,28 @@ impl CommitLock {
             _ => Path::new("."),
         };
         let gate = File::open(gate).map_err(LockError::Io)?;
-        // A reader shares the gate and the lock with other readers; a writer
-        // excludes both.
+        Self::acquire_files(file, Some(&gate), timeout, shared)
+    }
+
+    /// Same lock protocol for callers that opened the path relative to a
+    /// directory descriptor. The optional gate must be a separately opened
+    /// descriptor for the lock's parent directory.
+    pub(crate) fn acquire_files(
+        file: File,
+        gate: Option<&File>,
+        timeout: Duration,
+        shared: bool,
+    ) -> Result<Self, LockError> {
         let try_lock: TryLock = if shared {
             File::try_lock_shared
         } else {
             File::try_lock
         };
         let start = Instant::now();
-        wait_for(&gate, try_lock, start, timeout)?;
+        if let Some(gate) = gate {
+            wait_for(gate, try_lock, start, timeout)?;
+        }
         wait_for(&file, try_lock, start, timeout)?;
-        drop(gate);
         Ok(Self {
             _file: file,
             waited: start.elapsed(),

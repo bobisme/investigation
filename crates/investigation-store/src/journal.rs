@@ -733,6 +733,22 @@ pub fn replay_case_from<'a>(
     replay_case(fs, case_dir, writers, case_id)
 }
 
+/// Files and directory entries needed for a canonical replay.
+pub(crate) trait JournalRead {
+    fn open_journal_file(&self, path: &Path) -> io::Result<Box<dyn Read>>;
+    fn list_journal_directory(&self, path: &Path) -> io::Result<Vec<PathBuf>>;
+}
+
+impl<F: DurableFs> JournalRead for F {
+    fn open_journal_file(&self, path: &Path) -> io::Result<Box<dyn Read>> {
+        self.read(path)
+    }
+
+    fn list_journal_directory(&self, path: &Path) -> io::Result<Vec<PathBuf>> {
+        self.list(path)
+    }
+}
+
 /// Replay and verify a case from its genesis. `writers` is the workspace
 /// reading it, or with an inherited prefix, see [`JournalWriters`].
 pub fn replay_case<'a>(
@@ -744,8 +760,8 @@ pub fn replay_case<'a>(
     replay(fs, case_dir, writers.into(), case_id, None)
 }
 
-fn replay(
-    fs: &impl DurableFs,
+pub(crate) fn replay(
+    fs: &impl JournalRead,
     case_dir: &Path,
     writers: JournalWriters<'_>,
     case_id: Id,
@@ -1103,11 +1119,11 @@ fn verify_preconditions(state: &State, event: &Event, path: &Path) -> Result<(),
 }
 
 fn ordered_paths(
-    fs: &impl DurableFs,
+    fs: &impl JournalRead,
     directory: &Path,
 ) -> Result<BTreeMap<u64, PathBuf>, JournalError> {
     let mut paths = fs
-        .list(directory)
+        .list_journal_directory(directory)
         .map_err(|error| io_error(error, directory, JournalErrorKind::MissingEventsDirectory))?;
     paths.sort();
     let mut result = BTreeMap::new();
@@ -1146,14 +1162,14 @@ fn bad_filename(path: &Path) -> JournalError {
 }
 
 fn read_bounded(
-    fs: &impl DurableFs,
+    fs: &impl JournalRead,
     path: &Path,
     max: usize,
     missing: JournalErrorKind,
     corrupt: JournalErrorKind,
 ) -> Result<Vec<u8>, JournalError> {
     let file = fs
-        .read(path)
+        .open_journal_file(path)
         .map_err(|error| io_error(error, path, missing))?;
     let mut bytes = Vec::new();
     file.take(max as u64 + 1)

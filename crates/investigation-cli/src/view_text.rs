@@ -381,7 +381,7 @@ pub(crate) fn record(item: &Value, out: &mut Vec<String>) {
     };
     for review in reviews.into_iter().flatten() {
         out.push(format!(
-            "  review {}  {}  by {}  {}{}",
+            "  review {}  {}  by {}  {}{}{}",
             review["review_ref"]["id"].as_str().unwrap_or("?"),
             review["verdict"].as_str().unwrap_or("?"),
             review["recorded_by"].as_str().unwrap_or("?"),
@@ -392,7 +392,12 @@ pub(crate) fn record(item: &Value, out: &mut Vec<String>) {
                 "  (authority acceptance, not a blinded validation)"
             } else {
                 ""
-            }
+            },
+            if review["low_independence"] == true {
+                "  (low independence)"
+            } else {
+                ""
+            },
         ));
     }
     details(item, out, HANDLED);
@@ -1068,14 +1073,18 @@ pub(crate) fn brief(view: &Value, omitted_observation_read: Option<&[String]>) -
             out.push(format!("  Read: {argv}"));
         }
     }
-    // A compact brief with no budget given says what it always keeps and
-    // what the cap left out (bn-2i3f); the omitted lines above count it.
+    // A compact brief prioritizes citations and outcomes, but the overall
+    // byte ceiling can still leave some out.
     if let Some(room) = view["cap"]["room_bytes"].as_u64()
-        && view["complete_read_argv"].is_string() | view["complete_read_argv"].is_array()
+        && view["complete_read_argv"].is_array()
     {
-        out.push(format!(
-            "Capped: a compact brief keeps the header, status, gaps, every cite line and every outcome, then {room} bytes of the rest in order; the complete read prints it all."
-        ));
+        if omitted_citations > 0 || view["omitted_items"]["outcomes"].as_u64().unwrap_or(0) > 0 {
+            out.push("Capped: the byte ceiling left out prioritized cite lines or outcomes; the complete read includes the omitted items.".to_owned());
+        } else {
+            out.push(format!(
+                "Capped: a compact brief keeps the header, status, gaps, every cite line and every outcome, then {room} bytes of the rest in order; the complete read prints it all."
+            ));
+        }
     }
     if let Some(argv) = argv_line(&view["complete_read_argv"]) {
         out.push(format!("Complete read: {argv}"));

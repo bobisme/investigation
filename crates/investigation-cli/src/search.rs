@@ -551,7 +551,7 @@ fn rank_any_word(
 }
 
 /// The lesson position of a Retrospective field under `lessons.N`.
-fn lesson_index(field: &str) -> Option<u32> {
+pub(crate) fn lesson_index(field: &str) -> Option<u32> {
     field
         .strip_prefix("lessons.")?
         .split('.')
@@ -580,7 +580,12 @@ fn lesson_field_visible(field: &str, admitted: &[u32]) -> bool {
 
 /// A cross-case lesson match without its text. Another case reads the text
 /// only through a recorded consultation (§8.6).
-fn lesson_pointer(workspace: &[String], state: &State, source: Id, key: LessonKey) -> Value {
+pub(crate) fn lesson_pointer(
+    workspace: &[String],
+    state: &State,
+    source: Id,
+    key: LessonKey,
+) -> Value {
     let admission = lessons::admissions(state, source)
         .get(&key)
         .map(|(record, _)| record.reference());

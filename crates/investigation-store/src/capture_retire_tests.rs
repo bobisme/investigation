@@ -431,6 +431,12 @@ fn check_accepts_a_missing_staging_root_after_retirement() {
         }
     );
     assert!(!staging_root.exists());
+
+    let repair = crate::workspace::layout_repair::repair(&fixture.root, true).unwrap();
+    assert_eq!(repair.directories, [PathBuf::from(STAGING_ROOT)]);
+    let report = store.check().unwrap();
+    assert!(report.integrity_ok(), "{:?}", report.issues);
+    assert_eq!(report.staging.retired, 1);
 }
 
 #[test]
