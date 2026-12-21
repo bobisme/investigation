@@ -3683,6 +3683,116 @@ fn a_browser_reads_a_report_once_follows_citations_and_receives_revisions() {
 }
 
 #[test]
+fn report_citation_context_pages_keep_whole_lines_at_the_byte_limit() {
+    const LIMIT: usize = 32 * 1024;
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let exact = "τ".repeat((LIMIT - 2) / 2);
+    let overlong = "x".repeat(LIMIT);
+    let short = (2..=10)
+        .map(|n| format!("Source line {n}\n"))
+        .collect::<String>();
+    let retained = format!("{overlong}\n{short}{overlong}\n{exact}!\r\n{exact}\r\nLast line");
+    let mut observation = String::new();
+    let mut ending = String::new();
+    let ids = pkg_cost_with(cwd, || {
+        let file = "context-page-boundaries.txt";
+        std::fs::write(cwd.join(file), &retained).unwrap();
+        let source = json_as(cwd, ACTOR, &["source", "add", file]);
+        let source_id = source["items"][0]["source_id"].as_str().unwrap();
+        let observations = batch(
+            cwd,
+            &format!(
+                "lines: observation add 'Cited short lines' --source {source_id} --lines 9:10\n\
+                 ending: observation add 'Last line' --source {source_id} --lines 14\n"
+            ),
+        );
+        observation = observations["lines"].clone();
+        ending = observations["ending"].clone();
+    });
+    let file = "pkg-cost.md";
+    write_sample(cwd, file, &ids);
+    let path = cwd.join(file);
+    let sample = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(
+        &path,
+        format!("{sample}\nContext (`{observation}`). Ending (`{ending}`).\n"),
+    )
+    .unwrap();
+    let (code, stdout, stderr) = submit(cwd, file, &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+
+    let viewer = Viewer::start(cwd);
+    let case = &ids["case-2tz"];
+    let report = viewer.report_until(case, |report| report["present"] == true);
+    let report_id = report["id"].as_str().unwrap();
+    let route = format!("/case/{case}/report-evidence/{report_id}@1/{observation}@1/context/0");
+    let read = |query: &str| -> Value {
+        let (status, _, body) = viewer.fetch(&format!("{route}{query}"));
+        assert_eq!(status, 200, "{query}: {}", String::from_utf8_lossy(&body));
+        serde_json::from_slice(&body).unwrap()
+    };
+
+    let around = read("");
+    assert_eq!(around["lines"], json!({"start": 2, "end": 10}));
+    assert_eq!(around["skipped"], json!({"start": 1, "end": 1}));
+    assert_eq!(around["earlier"], Value::Null);
+    assert_eq!(around["later"], 11);
+    assert_eq!(
+        around["numbered"],
+        (2..=10)
+            .map(|n| format!("  {n:>2} | Source line {n}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+
+    let forward = read("?from=11");
+    assert_eq!(forward["lines"], json!({"start": 13, "end": 13}));
+    assert_eq!(forward["skipped"], json!({"start": 11, "end": 12}));
+    assert_eq!(forward["numbered"], format!("  13 | {exact}\r"));
+    assert_eq!(forward["earlier"], 13);
+    assert_eq!(forward["later"], 14);
+    let last = read("?from=14");
+    assert_eq!(last["numbered"], "  14 | Last line");
+    assert_eq!(last["earlier"], 14);
+    assert_eq!(last["later"], Value::Null);
+    let (status, _, body) = viewer.fetch(&format!(
+        "/case/{case}/report-evidence/{report_id}@1/{ending}@1/context/0"
+    ));
+    assert_eq!(status, 200);
+    // Line 13 fits on its own, but cannot take the space of the cited line.
+    assert_eq!(serde_json::from_slice::<Value>(&body).unwrap(), last);
+    let exact_backwards = read("?before=14");
+    assert_eq!(exact_backwards["lines"], forward["lines"]);
+    assert_eq!(exact_backwards["numbered"], forward["numbered"]);
+    assert_eq!(exact_backwards["skipped"], Value::Null);
+    let backward = read("?before=13");
+    assert_eq!(backward["numbered"], around["numbered"]);
+    assert_eq!(backward["skipped"], forward["skipped"]);
+    assert_eq!(backward["later"], 11);
+
+    let first = read("?before=2");
+    assert_eq!(first["lines"], Value::Null);
+    assert_eq!(first["numbered"], Value::Null);
+    assert_eq!(first["skipped"], around["skipped"]);
+    assert_eq!(first["earlier"], Value::Null);
+    assert_eq!(first["later"], 2);
+    assert_eq!(read("?from=1")["numbered"], around["numbered"]);
+    for invalid in [
+        "?before=1",
+        "?from=15",
+        "?from=0",
+        "?from=99999999999999999999999",
+    ] {
+        assert_eq!(
+            viewer.fetch(&format!("{route}{invalid}")).0,
+            404,
+            "{invalid}"
+        );
+    }
+}
+
+#[test]
 fn report_citation_browser_restores_the_exact_occurrence_at_390px() {
     report_citation_browser_return(390, 844);
 }
@@ -3708,12 +3818,17 @@ fn report_citation_browser_return(width: u32, height: u32) {
     );
     let mut source = Value::Null;
     let mut observation = String::new();
-    let retained = format!(
-        "{excerpt}\r\nCorrected excerpt\r\n{}",
-        (3..=55)
-            .map(|n| format!("Source line {n}\n"))
-            .collect::<String>()
-    );
+    let overlong = "Too long to display ".repeat(2000);
+    let mut retained = format!("{excerpt}\r\nCorrected excerpt\r\n");
+    for n in 3..=55 {
+        if matches!(n, 49 | 50) {
+            retained.push_str(&overlong);
+            retained.push('\n');
+        } else {
+            retained.push_str(&format!("Source line {n}\n"));
+        }
+    }
+    retained.push_str(&overlong);
     let ids = pkg_cost_with(cwd, || {
         std::fs::write(cwd.join(file), &retained).unwrap();
         source = json_as(cwd, ACTOR, &["source", "add", file])["items"][0].clone();
@@ -3872,6 +3987,7 @@ fn report_citation_browser_return(width: u32, height: u32) {
     let context = format!("{panel}.querySelector('.source-context')");
     let summary = format!("{context}.querySelector('summary')");
     let context_text = format!("{context}.querySelector('pre')");
+    let context_notice = format!("{context}.querySelector('[role=status]')");
     let context_route = format!(
         "{}/context/0",
         route.as_str().unwrap().trim_start_matches('#')
@@ -3892,9 +4008,7 @@ fn report_citation_browser_return(width: u32, height: u32) {
     ));
     assert_eq!(page.eval(&format!("{cite} === {summary}")), true);
     assert_eq!(page.eval(&format!("{panel}.querySelector('figcaption').textContent.includes('matches the retained source')")), true);
-    let context_words = page.eval(&format!(
-        "{context}.querySelector('[role=status]').textContent"
-    ));
+    let context_words = page.eval(&format!("{context_notice}.textContent"));
     for expected in [
         format!("{} rev 1", source["artifact_id"].as_str().unwrap()),
         format!("via {} rev 1", source["derivative_id"].as_str().unwrap()),
@@ -3921,8 +4035,46 @@ fn report_citation_browser_return(width: u32, height: u32) {
     key(&mut page, "Tab", "Tab", 9);
     assert_eq!(page.eval(&format!("{cite}.textContent")), "Later lines");
     key(&mut page, " ", "Space", 32);
-    assert!(page.wait(&format!("{context_text}.textContent.startsWith('  49 |') && {context_text}.textContent.includes('55 | Source line 55')"), timeout));
+    let after_seam = format!(
+        "{context_text}.textContent.startsWith('  51 |') && {context_text}.textContent.includes('55 | Source line 55')"
+    );
+    assert!(page.wait(&after_seam, timeout));
     assert_eq!(page.eval(&format!("{cite}.textContent")), "Later lines");
+    let notice = format!(
+        "{context_notice}.textContent.includes('Skipped lines 49–50 (over 32 KiB per line).')"
+    );
+    assert_eq!(page.eval(&notice), true);
+    assert_eq!(
+        page.eval(&format!(
+            "{context_text}.textContent.includes('Too long to display')"
+        )),
+        false
+    );
+
+    let earlier = format!("{context}.querySelector('.context-pages button:first-child')");
+    let later = format!("{context}.querySelector('.context-pages button:last-child')");
+    page.eval(&format!("{earlier}.focus()"));
+    key(&mut page, " ", "Space", 32);
+    assert!(page.wait(
+        &format!("{context_text}.textContent.includes('48 | Source line 48') && ({notice})"),
+        timeout
+    ));
+    assert_eq!(page.eval(&format!("{cite} === {earlier}")), true);
+    page.eval(&format!("{later}.click()"));
+    assert!(page.wait(&after_seam, timeout));
+    page.eval(&format!("{later}.click()"));
+    assert!(page.wait(
+        &format!("{context_text}.hidden && {context_text}.textContent === '' && {context_notice}.textContent.includes('Skipped line 56 (over 32 KiB per line).')"),
+        timeout,
+    ));
+    assert_eq!(
+        page.eval(&format!(
+            "[{earlier}, {later}].map(b => b.getAttribute('aria-disabled'))"
+        )),
+        json!(["false", "true"])
+    );
+    page.eval(&format!("{earlier}.click()"));
+    assert!(page.wait(&after_seam, timeout));
     page.eval(&format!("{summary}.focus()"));
     key(&mut page, " ", "Space", 32);
     assert!(page.wait(
@@ -4051,6 +4203,12 @@ fn report_citation_browser_return(width: u32, height: u32) {
         true
     );
     assert_eq!(context_status(&mut page), 404);
+    assert_eq!(
+        page.eval(&format!(
+            "(async () => (await fetch('{context_route}?from=56')).status)()"
+        )),
+        404
+    );
     // A same-size replacement cannot be used, even if it is valid UTF-8.
     std::fs::write(&blob, "x".repeat(retained.len())).unwrap();
     assert_eq!(context_status(&mut page), 404);

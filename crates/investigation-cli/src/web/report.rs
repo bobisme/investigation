@@ -37,7 +37,7 @@ use investigation_store::{
     store::evidence_read::{Excerpt, MAX_EXCERPT_BYTES, recorded_text_derivative},
 };
 use investigation_view::{
-    citation::{quote_words, selector_words},
+    citation::{Span, quote_words, selector_words},
     text::id_spans,
 };
 use serde_json::{Value, json};
@@ -45,12 +45,23 @@ use serde_json::{Value, json};
 pub(super) const LEVEL: ClassificationLevel = ClassificationLevel::Internal;
 
 const CONTEXT_LINES: usize = 48;
-const LEADING_LINES: u64 = 8;
+const LEADING_LINES: usize = 8;
 
 pub(super) enum ContextPage {
     Around,
     From(usize),
     Before(usize),
+}
+
+#[derive(Clone, Copy, serde::Serialize)]
+struct LineSpan {
+    start: usize,
+    end: usize,
+}
+
+struct ContextBounds {
+    lines: Option<LineSpan>,
+    skipped: Option<LineSpan>,
 }
 
 impl ContextPage {
@@ -67,35 +78,87 @@ impl ContextPage {
         }
     }
 
-    /// One page of complete lines, bounded by both line count and byte count.
-    /// Work backwards for "Earlier lines" so the page meets the seam even
-    /// when the byte budget cuts it short.
-    fn bounds(self, cited_start: u64, ends: &[usize]) -> Option<(usize, usize)> {
-        let offset = |line: usize| ends[line - 1];
-        let before = |line: usize| if line == 1 { 0 } else { offset(line - 1) };
+    /// A contiguous page of complete lines, with a separate notice for an
+    /// adjacent run of lines too long to display. Numbering stays 1-based.
+    fn bounds(self, cited: Span, ends: &[usize]) -> Option<ContextBounds> {
+        let fits = |start: usize, end: usize| {
+            let before = if start == 1 { 0 } else { ends[start - 2] };
+            ends[end - 1] - before <= MAX_EXCERPT_BYTES
+        };
+        let forward = |start: usize, limit: usize| {
+            let last = limit.min(start + CONTEXT_LINES - 1);
+            let end = (start..=last)
+                .rev()
+                .find(|&end| fits(start, end))
+                .unwrap_or(start);
+            LineSpan { start, end }
+        };
+        let cited_start = usize::try_from(cited.start).ok()?;
+        if !(1..=ends.len()).contains(&cited_start) {
+            return None;
+        }
         match self {
-            Self::Before(line) => {
-                let end = line
-                    .checked_sub(1)
-                    .filter(|end| *end > 0 && *end <= ends.len())?;
-                let start = (end.saturating_sub(CONTEXT_LINES - 1)..=end)
-                    .filter(|start| *start > 0)
-                    .find(|start| offset(end) - before(*start) <= MAX_EXCERPT_BYTES)?;
-                Some((start, end))
+            Self::Around if fits(cited_start, cited_start) => {
+                // Reserve room for the cited lines before adding leading
+                // context, even when the leading lines would fit on their own.
+                let cited_end = usize::try_from(cited.end).ok()?.min(ends.len());
+                let required_end = forward(cited_start, cited_end).end;
+                let wanted = cited_start.saturating_sub(LEADING_LINES).max(1);
+                let start = (wanted.max(required_end.saturating_sub(CONTEXT_LINES - 1))
+                    ..=cited_start)
+                    .find(|&start| fits(start, required_end))?;
+                let skipped = (start > wanted && !fits(start - 1, start - 1)).then(|| {
+                    let first = (1..start)
+                        .rev()
+                        .take_while(|&line| !fits(line, line))
+                        .last()
+                        .unwrap_or(start - 1);
+                    LineSpan {
+                        start: first,
+                        end: start - 1,
+                    }
+                });
+                Some(ContextBounds {
+                    lines: Some(forward(start, ends.len())),
+                    skipped,
+                })
             }
-            page => {
-                let start = match page {
-                    Self::From(line) => line,
-                    _ => usize::try_from(cited_start.saturating_sub(LEADING_LINES).max(1)).ok()?,
-                };
-                if start > ends.len() {
+            Self::Before(line) => {
+                let seam = line.checked_sub(1)?;
+                if !(1..=ends.len()).contains(&seam) {
                     return None;
                 }
-                let last = ends.len().min(start.saturating_add(CONTEXT_LINES - 1));
-                let end = (start..=last)
-                    .rev()
-                    .find(|end| offset(*end) - before(start) <= MAX_EXCERPT_BYTES)?;
-                Some((start, end))
+                let end = (1..=seam).rev().find(|&line| fits(line, line));
+                let skipped = (end != Some(seam)).then(|| LineSpan {
+                    start: end.unwrap_or(0) + 1,
+                    end: seam,
+                });
+                // Work backwards so the page meets the seam even when the
+                // byte budget cuts it short.
+                let lines = end.map(|end| {
+                    let first = end.saturating_sub(CONTEXT_LINES - 1).max(1);
+                    let start = (first..=end).find(|&start| fits(start, end)).unwrap_or(end);
+                    LineSpan { start, end }
+                });
+                Some(ContextBounds { lines, skipped })
+            }
+            page => {
+                let seam = match page {
+                    Self::From(line) => line,
+                    _ => cited_start,
+                };
+                if !(1..=ends.len()).contains(&seam) {
+                    return None;
+                }
+                let start = (seam..=ends.len()).find(|&line| fits(line, line));
+                let skipped = (start != Some(seam)).then(|| LineSpan {
+                    start: seam,
+                    end: start.map_or(ends.len(), |line| line - 1),
+                });
+                Some(ContextBounds {
+                    lines: start.map(|start| forward(start, ends.len())),
+                    skipped,
+                })
             }
         }
     }
@@ -463,9 +526,11 @@ impl<'a> Checked<'a> {
         let observation = self.pinned.state.revision(pin)?;
         let body = ObservationBody::from_stored(&observation.body).ok()?;
         let (selector, _) = *body.basis.quotes().get(index)?;
-        let lines = context_start(citation, selector, resolved.evidentiary_use)?;
+        let cited_lines = context_lines(citation, selector, resolved.evidentiary_use)?;
         let artifact = today.state.current(resolved.artifact.id)?;
-        if artifact.reference() != resolved.artifact {
+        if artifact.reference() != resolved.artifact
+            || crate::source_text::artifact_body(artifact)?.source != resolved.source
+        {
             return None;
         }
         let derivative =
@@ -477,32 +542,42 @@ impl<'a> Checked<'a> {
         if through != derivative {
             return None;
         }
-        let (start, end) = page.bounds(lines, &ends)?;
-        let read = store
-            .evidence_read(
-                today,
-                artifact,
-                crate::source_text::lines(artifact, start as u64, end as u64),
-            )
-            .ok()?;
-        if read.artifact != resolved.artifact
-            || read.source != resolved.source
-            || read.text_derivative != derivative
-            || store.case(self.record.header.case_id).ok()?.snapshot != today.snapshot
-        {
+        let bounds = page.bounds(cited_lines, &ends)?;
+        let mut numbered = None;
+        if let Some(LineSpan { start, end }) = bounds.lines {
+            let read = store
+                .evidence_read(
+                    today,
+                    artifact,
+                    crate::source_text::lines(artifact, start as u64, end as u64),
+                )
+                .ok()?;
+            if read.artifact != resolved.artifact
+                || read.source != resolved.source
+                || read.text_derivative != derivative
+            {
+                return None;
+            }
+            let Excerpt::Text { text, .. } = read.excerpt else {
+                return None;
+            };
+            numbered = Some(crate::source_text::numbered(&text, start as u64));
+        }
+        if store.case(self.record.header.case_id).ok()?.snapshot != today.snapshot {
             return None;
         }
-        let Excerpt::Text { text, .. } = read.excerpt else {
-            return None;
-        };
+        let visible = bounds.lines.or(bounds.skipped)?;
+        let covered = bounds.skipped.unwrap_or(visible);
+        // Use the displayed lines as the seam when reversing direction so
+        // the notice follows the reader across the skipped lines both ways.
         Some(json!({
-            "artifact": read.artifact,
-            "text_derivative": read.text_derivative,
-            "start": start,
-            "end": end,
-            "earlier": start > 1,
-            "later": end < ends.len(),
-            "numbered": crate::source_text::numbered(&text, start as u64),
+            "artifact": resolved.artifact,
+            "text_derivative": derivative,
+            "lines": bounds.lines,
+            "skipped": bounds.skipped,
+            "earlier": (visible.start.min(covered.start) > 1).then_some(visible.start),
+            "later": (visible.end.max(covered.end) < ends.len()).then_some(visible.end + 1),
+            "numbered": numbered,
         }))
     }
 }
@@ -601,11 +676,15 @@ fn passage(
         "verification": verification,
         "excerpt": text,
         "note": note,
-        "context": text.is_some() && context_start(citation, selector, usage).is_some(),
+        "context": text.is_some() && context_lines(citation, selector, usage).is_some(),
     })
 }
 
-fn context_start(citation: &Citation, selector: &EvidenceSelector, usage: UseState) -> Option<u64> {
+fn context_lines(
+    citation: &Citation,
+    selector: &EvidenceSelector,
+    usage: UseState,
+) -> Option<Span> {
     // A partial withdrawal is prose, not a selector we could exclude from
     // a wider read. The recorded excerpt still follows its existing rules.
     if usage != UseState::InUse
@@ -619,7 +698,7 @@ fn context_start(citation: &Citation, selector: &EvidenceSelector, usage: UseSta
         return None;
     }
     citation.read_id.as_ref()?;
-    Some(citation.lines?.start)
+    citation.lines
 }
 
 fn excerpt(

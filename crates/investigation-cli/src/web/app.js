@@ -859,6 +859,9 @@
       summary, status, actions, lines
     ]);
     var page, request;
+    function lineRange(span) {
+      return span.start === span.end ? 'line ' + span.start : 'lines ' + span.start + '–' + span.end;
+    }
     function load(query) {
       page = null;
       earlier.setAttribute('aria-disabled', 'true');
@@ -870,17 +873,18 @@
         if (request !== pending || !read.isConnected || !read.open) return;
         if (!got) { status.textContent = 'Source context unavailable.'; return; }
         page = got;
-        var range = page.start === page.end ? 'line ' + page.start : 'lines ' + page.start + '–' + page.end;
         var artifact = page.artifact.id + ' rev ' + page.artifact.revision;
         var derivative = page.text_derivative;
         status.textContent = 'Source context · ' + artifact +
           (derivative ? ' via ' + derivative.id + ' rev ' + derivative.revision : '') +
-          ' · ' + range + '. Only the excerpt above carries its recorded verification.';
+          (page.lines ? ' · ' + lineRange(page.lines) : '') + '.' +
+          (page.skipped ? ' Skipped ' + lineRange(page.skipped) + ' (over 32 KiB per line).' : '') +
+          ' Only the excerpt above carries its recorded verification.';
         earlier.setAttribute('aria-disabled', String(!page.earlier));
         later.setAttribute('aria-disabled', String(!page.later));
         actions.hidden = !page.earlier && !page.later;
-        lines.textContent = page.numbered;
-        lines.hidden = false;
+        lines.textContent = page.numbered ?? '';
+        lines.hidden = !page.lines;
       });
       request = pending;
     }
@@ -890,8 +894,8 @@
       actions.hidden = lines.hidden = true;
       status.textContent = lines.textContent = '';
     });
-    earlier.addEventListener('click', function () { if (page?.earlier) load('?before=' + page.start); });
-    later.addEventListener('click', function () { if (page?.later) load('?from=' + (page.end + 1)); });
+    earlier.addEventListener('click', function () { if (page?.earlier) load('?before=' + page.earlier); });
+    later.addEventListener('click', function () { if (page?.later) load('?from=' + page.later); });
     return read;
   }
   function evidenceText(entry, route) {
