@@ -64,7 +64,7 @@ fuzz_target!(|data: &[u8]| {
             assert_eq!(*bound, limit);
             assert!(*size > limit);
         }
-        Err(SelectorError::Ambiguous { matches }) => assert!(*matches > 1),
+        Err(SelectorError::Ambiguous { matches, .. }) => assert!(*matches > 1),
         Err(SelectorError::Invalid(_) | SelectorError::Unavailable(_)) => {}
     }
     if let SelectorKind::TextQuote {

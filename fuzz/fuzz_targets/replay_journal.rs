@@ -3,10 +3,7 @@
 #[path = "support/journal.rs"]
 mod journal;
 
-use std::{
-    cell::RefCell,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 use investigation_store::journal::{JournalErrorKind, hash_bytes, replay_case};
 use journal::{ReadOnlyJournal, assert_diagnostic, event_path, fixture};
@@ -68,37 +65,46 @@ fuzz_target!(|bytes: &[u8]| {
             None
         }
     };
-    let journal = ReadOnlyJournal {
-        files,
-        reads: RefCell::new(Vec::new()),
-    };
+    // Faults never touch the last event, so its bytes are the expected head.
+    let head = hash_bytes(&files[&later]);
+    let journal = ReadOnlyJournal::new(&files);
     match replay_case(&journal, Path::new("case"), fixture.workspace, fixture.case) {
         Ok(replay) => {
             assert!(expected.is_none());
             assert_eq!(replay.snapshot.sequence, 3);
             assert_eq!(replay.state.sequence(), 3);
             assert_eq!(replay.events.len(), 3);
-            assert_eq!(
-                replay.snapshot.head_hash,
-                hash_bytes(&journal.files[&later])
-            );
+            assert_eq!(replay.snapshot.head_hash, head);
         }
         Err(error) => {
             assert_ne!(scenario % 8, 0, "unmodified fixture must replay");
-            if error.object == path {
-                assert!(!journal.reads.borrow().contains(&later));
-            }
             if let Some(expected) = expected {
                 assert_eq!(error.kind, expected);
-                let reads = journal.reads.borrow();
-                assert!(!reads.contains(&later), "replay read past a bad event");
                 if expected == JournalErrorKind::DuplicateSequence {
                     assert_eq!(
-                        reads.len(),
+                        journal.reads.borrow().len(),
                         1,
                         "duplicate detected before opening event files"
                     );
+                } else {
+                    assert_eq!(error.object, path, "replay blamed another file");
                 }
+            }
+            // Replay reads ahead of the event it is checking, so the reads do
+            // not show where it stopped. The verdict on a bad event must not
+            // depend on the events after it.
+            if error.object == path && error.kind != JournalErrorKind::MissingEvent {
+                files.remove(&later);
+                let shortened = ReadOnlyJournal::new(&files);
+                let Err(alone) = replay_case(
+                    &shortened,
+                    Path::new("case"),
+                    fixture.workspace,
+                    fixture.case,
+                ) else {
+                    panic!("a later event changed the verdict on event 2");
+                };
+                assert_eq!((alone.kind, &alone.object), (error.kind, &error.object));
             }
             assert_diagnostic(error);
         }

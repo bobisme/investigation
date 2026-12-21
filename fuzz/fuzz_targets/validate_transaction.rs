@@ -4,26 +4,14 @@ use investigation_core::{
     catalog::{Catalog, standard_catalog},
     command::Command,
     header::{Clock, UtcTimestamp},
-    identity::IdSource,
+    identity::NumberedIds,
     state::{Acceptance, State, validate_and_apply},
     wire::{CommitStatus, ErrorCode},
 };
 use libfuzzer_sys::fuzz_target;
 use serde_json::Value;
-use uuid::Uuid;
 
 const HANDOFF: &str = include_str!("../../fixtures/development/w01-handoff/transactions.json");
-
-struct SequentialIds(u64);
-
-impl IdSource for SequentialIds {
-    fn next_uuid(&mut self) -> Uuid {
-        self.0 += 1;
-        format!("018d87fc-5234-7000-8000-{:012x}", self.0)
-            .parse()
-            .expect("fixture ID is UUIDv7")
-    }
-}
 
 struct FixedClock;
 
@@ -37,7 +25,7 @@ impl Clock for FixedClock {
 
 struct Fixture {
     state: State,
-    catalog: Catalog,
+    catalog: &'static Catalog,
     last_id: u64,
 }
 
@@ -45,7 +33,7 @@ impl Fixture {
     fn from_handoff() -> Self {
         let mut state = State::default();
         let catalog = standard_catalog();
-        let mut ids = SequentialIds(0);
+        let mut ids = NumberedIds::default();
         let handoff: Vec<Value> = serde_json::from_str(HANDOFF).expect("handoff command array");
         for value in handoff {
             let bytes = serde_json::to_vec(&value).expect("handoff encodes");
@@ -53,7 +41,7 @@ impl Fixture {
             let accepted = validate_and_apply(
                 &state,
                 &command,
-                &catalog,
+                catalog,
                 Acceptance {
                     sequence: state.sequence() + 1,
                     clock: &mut FixedClock,
@@ -85,11 +73,11 @@ fuzz_target!(|bytes: &[u8]| {
         let result = validate_and_apply(
             &fixture.state,
             &command,
-            &fixture.catalog,
+            fixture.catalog,
             Acceptance {
                 sequence,
                 clock: &mut FixedClock,
-                ids: &mut SequentialIds(fixture.last_id),
+                ids: &mut NumberedIds(fixture.last_id),
             },
         );
 

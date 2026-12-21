@@ -2,7 +2,7 @@ use std::{
     cell::RefCell,
     collections::BTreeMap,
     fs::File,
-    io::{self, Cursor, Read},
+    io::{self, Read, Write},
     path::{Path, PathBuf},
     sync::OnceLock,
     time::Duration,
@@ -13,7 +13,7 @@ use investigation_core::{
     wire::{ErrorCode, Failure},
 };
 use investigation_store::{
-    durable::{DurableFs, LockError},
+    durable::{DurableFs, FileIdentity, LockError, MemoryFs},
     journal::{CaseGenesis, JournalError, event_filename},
 };
 use serde_json::json;
@@ -58,9 +58,27 @@ pub fn event_path(sequence: u64) -> PathBuf {
     Path::new("case/events").join(event_filename(sequence).unwrap())
 }
 
+/// The store's in-memory filesystem holding one case journal. Reads are
+/// recorded and served by it; every mutation traps.
 pub struct ReadOnlyJournal {
-    pub files: BTreeMap<PathBuf, Vec<u8>>,
+    disk: MemoryFs,
     pub reads: RefCell<Vec<PathBuf>>,
+}
+
+impl ReadOnlyJournal {
+    pub fn new(files: &BTreeMap<PathBuf, Vec<u8>>) -> Self {
+        let mut disk = MemoryFs::new();
+        for directory in ["case", "case/events"] {
+            disk.create_dir(Path::new(directory)).unwrap();
+        }
+        for (path, bytes) in files {
+            disk.create_private(path).unwrap().write_all(bytes).unwrap();
+        }
+        Self {
+            disk,
+            reads: RefCell::new(Vec::new()),
+        }
+    }
 }
 
 impl DurableFs for ReadOnlyJournal {
@@ -88,27 +106,25 @@ impl DurableFs for ReadOnlyJournal {
     fn remove(&mut self, _: &Path) -> io::Result<()> {
         panic!("replay attempted a removal")
     }
+    fn remove_dir(&mut self, _: &Path) -> io::Result<()> {
+        panic!("replay attempted a directory removal")
+    }
     fn lock(&mut self, _: &Path, _: Duration) -> Result<(), LockError> {
         panic!("pure replay attempted to lock")
     }
 
     fn read(&self, path: &Path) -> io::Result<Box<dyn Read>> {
         self.reads.borrow_mut().push(path.to_owned());
-        self.files
-            .get(path)
-            .cloned()
-            .map(|bytes| Box::new(Cursor::new(bytes)) as Box<dyn Read>)
-            .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))
+        self.disk.read(path)
+    }
+
+    fn identity(&self, path: &Path) -> io::Result<FileIdentity> {
+        self.disk.identity(path)
     }
 
     fn list(&self, directory: &Path) -> io::Result<Vec<PathBuf>> {
         assert_eq!(directory, Path::new("case/events"));
-        Ok(self
-            .files
-            .keys()
-            .filter(|path| path.parent() == Some(directory))
-            .cloned()
-            .collect())
+        self.disk.list(directory)
     }
 }
 

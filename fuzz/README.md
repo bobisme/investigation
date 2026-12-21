@@ -3,7 +3,8 @@
 The standalone fuzz workspace shares the production core. It uses Rust
 `nightly-2026-08-21`, `cargo-fuzz 0.13.2` and `libfuzzer-sys 0.4.13`.
 The runner targets Linux x86-64 with a native C++ compiler and Python 3.
-The root workspace uses its normal stable toolchain.
+The root workspace uses its normal stable toolchain. `just fuzz-build` uses it
+to type-check the targets without nightly or cargo-fuzz.
 
 ```sh
 rustup toolchain install nightly-2026-08-21 --profile minimal
@@ -39,7 +40,8 @@ previously fetched graph for both steps.
 - `replay_journal` starts from exact bytes emitted by Store's ordinary case
   creation and append path. It covers truncation, hash mismatches, gaps,
   duplicate sequence names, unsupported schemas and raw replacements. A
-  read-only fixture traps writes and tracks whether replay stops at the bad event.
+  read-only fixture traps writes. Replay reads ahead, so the target checks that
+  it blames the bad event and that later events do not change that verdict.
 - `parse_selector` runs strict JSON decoding and typed selector shape checks.
   `resolve_selector` tests byte ranges, text, and JSON against bounded synthetic
   artifact bytes. A separate byte-window oracle checks exact quote presence,

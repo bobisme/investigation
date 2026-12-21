@@ -15,6 +15,13 @@ install:
 lint:
     cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 
+# Type-checks the fuzz targets, so an internal interface change cannot leave
+# them behind until the weekly Fuzz run (bn-2zxx). Stable toolchain: no
+# nightly, sanitizer or fuzzing. fuzz/ is its own workspace with its own lock
+# file and cache (fuzz/target, shared with cargo-fuzz).
+fuzz-build:
+    cargo check --locked --manifest-path fuzz/Cargo.toml --bins --keep-going
+
 # Runs every test binary in parallel with cargo-nextest when it is installed
 # (doctests separately, since nextest does not run them); otherwise falls back
 # to `cargo test`. Point TMPDIR at a tmpfs for a much faster run: the crash and
