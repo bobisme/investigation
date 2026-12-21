@@ -71,6 +71,101 @@ const WRITES: &[&[&str]] = &[
 ];
 
 #[test]
+fn checkout_missing_retained_bytes_still_fails_verification() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    fs::write(root.join("input.txt"), "retained evidence\n").unwrap();
+    let (exit, result) = run(
+        root,
+        &[],
+        &[
+            "--actor",
+            "agent:test",
+            "start",
+            "Why?",
+            "--attach",
+            "input.txt",
+        ],
+    );
+    assert_eq!(exit, 0, "{result}");
+    let casework = root.join("casework");
+    fs::rename(casework.join("state/blobs"), root.join("saved-blobs")).unwrap();
+    let (exit, result) = run(&casework, &[], &["--read-only", "workspace", "check"]);
+    assert_eq!(exit, 6, "{result}");
+    assert_eq!(result["issues"][0]["code"], "BLOB_MISSING", "{result}");
+    assert!(!casework.join("state/blobs").exists());
+}
+
+#[test]
+fn checkout_reads_allow_absence_only_and_writes_keep_strict_layout() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    assert_eq!(run(root, &[], &["init", "."]).0, 0);
+    let (exit, receipt) = run(
+        root,
+        &[],
+        &["--actor", "agent:test", "case", "new", "Question"],
+    );
+    assert_eq!(exit, 0, "{receipt}");
+    let case_id = receipt["created"][0]["id"].as_str().unwrap();
+    for path in [
+        "state/events",
+        "state/blobs/sha256",
+        "state/blobs",
+        "vault/Notes",
+        "vault/Boards",
+        "vault/Inbox",
+        "vault",
+    ] {
+        fs::remove_dir(root.join(path)).unwrap();
+    }
+    let before = snapshot(root);
+    let read = || {
+        run(
+            root,
+            &[("INVESTIGATION_READ_ONLY", "1")],
+            &["workspace", "check"],
+        )
+    };
+    assert_eq!(read().0, 0);
+    assert_ne!(
+        run(
+            root,
+            &[],
+            &["--actor", "agent:test", "case", "new", "Another"]
+        )
+        .0,
+        0
+    );
+    assert_eq!(snapshot(root), before);
+    let path = root.join("state/events");
+    fs::write(&path, b"not a directory").unwrap();
+    assert_ne!(read().0, 0);
+    fs::remove_file(&path).unwrap();
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(root.join("absent"), &path).unwrap();
+        assert_ne!(read().0, 0);
+        fs::remove_file(&path).unwrap();
+    }
+    let events = root.join("state/cases").join(case_id).join("events");
+    let saved_events = events.with_file_name("saved-events");
+    fs::rename(&events, &saved_events).unwrap();
+    let (exit, result) = read();
+    assert_eq!(exit, 6, "{result}");
+    assert_eq!(
+        result["issues"][0]["code"], "MISSING_EVENTS_DIRECTORY",
+        "{result}"
+    );
+    fs::rename(&saved_events, &events).unwrap();
+    fs::rename(root.join("state/cases"), root.join("saved-cases")).unwrap();
+    assert_ne!(read().0, 0);
+    fs::rename(root.join("saved-cases"), root.join("state/cases")).unwrap();
+    fs::remove_file(root.join("state/locks/commit.lock")).unwrap();
+    assert_ne!(read().0, 0);
+}
+
+#[test]
 fn every_write_is_refused_with_a_code_and_alternatives_and_changes_nothing() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();

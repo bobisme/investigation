@@ -442,6 +442,48 @@ fn responses_carry_a_strict_policy_and_no_cors_headers() {
 }
 
 #[test]
+fn checkout_without_empty_directories_serves_picker_and_case_without_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = dir.path().join("ws");
+    let first = demo(&workspace, "research");
+    investigation(&workspace, &["case", "new", "Second case"]);
+    // Copy only files Git would retain, leaving out disposable and local data.
+    let checkout = dir.path().join("checkout");
+    fn copy_files(source: &Path, target: &Path) {
+        if source.is_dir() {
+            for entry in fs::read_dir(source).unwrap() {
+                let entry = entry.unwrap();
+                copy_files(&entry.path(), &target.join(entry.file_name()));
+            }
+        } else {
+            fs::create_dir_all(target.parent().unwrap()).unwrap();
+            fs::copy(source, target).unwrap();
+        }
+    }
+    for name in ["investigation.toml", "state"] {
+        copy_files(&workspace.join(name), &checkout.join(name));
+    }
+    let server = Server::start(&checkout, &["--read-only"]);
+    let home = server.get("/");
+    assert_eq!(home.status, 200);
+    assert!(home.text().contains(&format!("/case/{first}/")));
+    assert_eq!(server.get(&format!("/case/{first}/view.json")).status, 200);
+    drop(server);
+    investigation(&checkout, &["--read-only", "workspace", "check"]);
+    for path in [
+        "state/events",
+        "state/checkpoints",
+        "state/staging",
+        "state/tmp",
+        "cache",
+        "local",
+        "exports",
+    ] {
+        assert!(!checkout.join(path).exists(), "created {path}");
+    }
+}
+
+#[test]
 fn several_cases_get_a_picker_with_escaped_titles() {
     let dir = tempfile::tempdir().unwrap();
     let workspace = dir.path().join("ws");

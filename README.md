@@ -55,6 +55,8 @@ When no workspace encloses the working directory, `start` creates `./casework` w
 
 To learn on a worked case first, `investigation demo ./demo-case --scenario choice` builds a tutorial workspace with real IDs (scenarios `debug`, `performance`, `research` and `choice`) and prints the tutorial path of plan §17.5, which its help lists too. The same scenario always gives the same bytes, and the workspace marker says it is a demo. The [method walkthroughs](docs/walkthroughs/README.md) explain each scenario step by step; CI runs every command in them.
 
+For a Git checkout with recorded cases, run `investigation --workspace ./notes/investigations --read-only web` directly. Reads tolerate empty directories omitted by Git. Use `investigation --workspace ./notes/investigations --read-only workspace check` to verify the case journals and retained blobs. Writes still require the full workspace layout.
+
 Run `investigation --workspace casework web` to read a case in the browser. The read-only viewer shows how long ago each case changed, newest first. Search by topic, workload, case ID or bone. Filter by stage to find cases that need review or closure. An active case stays open until someone explicitly pauses or closes it. `All cases` returns to the same list. Use `--case ID` to open a single case, `--port N` to choose the port or `--no-open` to print the URL without opening it.
 
 In a case, expand **Evidence for this answer** below a finding to check its citations and exact excerpts. **On this page** jumps between findings or sections on long pages. Back returns to the evidence you had open. An optional [reading guide](docs/reading-guide.md) adds short questions, background, comparisons and terms to the case and groups related cases on the workspace overview.

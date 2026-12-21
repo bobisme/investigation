@@ -466,7 +466,7 @@ fn workspace_health(
     findings: &mut Vec<Finding>,
     private_paths: &mut Vec<(PathBuf, &'static str)>,
 ) -> Value {
-    let workspace = match Workspace::open(root) {
+    let workspace = match Workspace::open_for_read(root) {
         Ok(workspace) => workspace,
         Err(error) => {
             let (code, step) = match &error {

@@ -374,10 +374,78 @@ fn open_sealed_and_unallocated_staging_is_never_removed() {
     let retirement = unallocated.retire();
     assert_eq!(kept_reason(&retirement), Some(KeptReason::Unallocated));
     let report = unallocated.check();
+    assert!(report.integrity_ok(), "{:?}", report.issues);
     assert_eq!(report.staging.unallocated, 1);
-    assert!(codes(&report).contains(&"CAPTURE_STAGING_UNALLOCATED"));
+    let issue = report
+        .issues
+        .iter()
+        .find(|issue| issue.code == "CAPTURE_STAGING_UNALLOCATED")
+        .unwrap();
+    assert_eq!(issue.severity, Severity::Warning);
+    assert_eq!(issue.repair, Some(recover_argv(unallocated.handle())));
     unallocated.store.declare_capture(&declaration()).unwrap();
     assert!(unallocated.staging().join(BINDING_FILE).exists());
+}
+
+#[test]
+fn check_reports_a_missing_staging_root_for_an_unfinalized_capture() {
+    let mut fixture = fixture();
+    fixture.stage_items();
+    let staging_root = fixture.root.join(STAGING_ROOT);
+    fs::remove_dir_all(&staging_root).unwrap();
+
+    let mut store = Store::open(Workspace::open_for_read(&fixture.root).unwrap());
+    let report = store.check().unwrap();
+    assert!(report.structurally_valid, "{:?}", report.issues);
+    assert!(!report.integrity_ok(), "{:?}", report.issues);
+    let issue = report
+        .issues
+        .iter()
+        .find(|issue| issue.code == "CAPTURE_STAGING_ROOT_MISSING")
+        .unwrap();
+    assert_eq!(issue.severity, Severity::Error);
+    assert_eq!(issue.objects, [fixture.handle(), fixture.declared.run_id]);
+    assert_eq!(issue.repair, None);
+    assert_eq!(report.staging.unallocated, 0);
+    assert!(!codes(&report).contains(&"CAPTURE_STAGING_UNALLOCATED"));
+    assert!(!staging_root.exists());
+}
+
+#[test]
+fn check_accepts_a_missing_staging_root_after_retirement() {
+    let mut fixture = fixture();
+    fixture.stage_items();
+    fixture.finalize();
+    assert_eq!(fixture.retire().result, RetirementResult::Retired);
+    let staging_root = fixture.root.join(STAGING_ROOT);
+    fs::remove_dir(&staging_root).unwrap();
+
+    let mut store = Store::open(Workspace::open_for_read(&fixture.root).unwrap());
+    let report = store.check().unwrap();
+    assert!(report.integrity_ok(), "{:?}", report.issues);
+    assert_eq!(
+        report.staging,
+        StagingSummary {
+            retired: 1,
+            ..StagingSummary::default()
+        }
+    );
+    assert!(!staging_root.exists());
+}
+
+#[test]
+fn check_accepts_a_missing_staging_root_without_capture_declarations() {
+    let temporary = tempfile::tempdir().unwrap();
+    let root = temporary.path().join("workspace");
+    Workspace::init(&root, false).unwrap();
+    let staging_root = root.join(STAGING_ROOT);
+    fs::remove_dir(&staging_root).unwrap();
+
+    let mut store = Store::open(Workspace::open_for_read(&root).unwrap());
+    let report = store.check().unwrap();
+    assert!(report.integrity_ok(), "{:?}", report.issues);
+    assert_eq!(report.staging, StagingSummary::default());
+    assert!(!staging_root.exists());
 }
 
 #[test]

@@ -63,8 +63,15 @@ pub(crate) fn open_workspace(path: Option<&Path>) -> Result<Workspace, Failure> 
 }
 
 fn open_workspace_ungated(path: Option<&Path>) -> Result<Workspace, Failure> {
+    // The command's effect governs layout requirements even without the
+    // optional --read-only guard. Web request threads are readers too.
+    let open = if WRITE_INTENT.with(|intent| intent.borrow().is_none()) {
+        Workspace::open_for_read
+    } else {
+        Workspace::open
+    };
     match path {
-        Some(path) => Workspace::open(path).map_err(|error| {
+        Some(path) => open(path).map_err(|error| {
             if matches!(&error, WorkspaceError::Io { source, .. } if source.kind() == io::ErrorKind::NotFound)
                 && !path.join("investigation.toml").is_file()
             {
@@ -78,7 +85,7 @@ fn open_workspace_ungated(path: Option<&Path>) -> Result<Workspace, Failure> {
             let cwd = env::current_dir().map_err(|error| {
                 Failure::new(ErrorCode::IoFailure, format!("Read working directory: {error}"))
             })?;
-            let error = match Workspace::discover(&cwd) {
+            let error = match Workspace::locate(&cwd).and_then(|root| open(&root)) {
                 Ok(workspace) => return Ok(workspace),
                 Err(error) => error,
             };
@@ -92,7 +99,7 @@ fn open_workspace_ungated(path: Option<&Path>) -> Result<Workspace, Failure> {
             match crate::first_use::nearby_workspaces().as_slice() {
                 [] => Err(failure),
                 [(path, display)] => {
-                    let workspace = Workspace::open(path).map_err(workspace_failure)?;
+                    let workspace = open(path).map_err(workspace_failure)?;
                     DISCOVERED.with(|found| *found.borrow_mut() = Some(display.clone()));
                     Ok(workspace)
                 }

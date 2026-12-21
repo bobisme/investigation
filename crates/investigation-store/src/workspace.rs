@@ -716,12 +716,18 @@ impl Workspace {
 
     /// Open and verify the immutable marker, strict config and required layout.
     pub fn open(root: &Path) -> Result<Self, WorkspaceError> {
-        Self::open_checked(root, |root| Self::check_filesystem(root).map(|_| ()))
+        Self::open_checked(root, false, |root| Self::check_filesystem(root).map(|_| ()))
+    }
+
+    /// Read a checkout that may lack empty directories. This only selects
+    /// layout validation; writers must still use `open`.
+    pub fn open_for_read(root: &Path) -> Result<Self, WorkspaceError> {
+        Self::open_checked(root, true, |root| Self::check_filesystem(root).map(|_| ()))
     }
 
     #[cfg(test)]
     pub(crate) fn open_lazyfs_fixture(root: &Path) -> Result<Self, WorkspaceError> {
-        Self::open_checked(root, |root| {
+        Self::open_checked(root, false, |root| {
             let info = NativeFilesystemDetector.detect(root).map_err(|source| {
                 WorkspaceError::FilesystemDetection {
                     path: root.to_owned(),
@@ -740,6 +746,7 @@ impl Workspace {
 
     fn open_checked(
         root: &Path,
+        reading: bool,
         filesystem: impl FnOnce(&Path) -> Result<(), WorkspaceError>,
     ) -> Result<Self, WorkspaceError> {
         let root = absolute_lexical(root)?;
@@ -796,7 +803,7 @@ impl Workspace {
         if let Some(vault) = &config.vault_policy.existing_vault {
             check_vault_apart(vault, &root)?;
         }
-        verify_layout(&root, &config.vault_policy)?;
+        verify_layout(&root, &config.vault_policy, reading)?;
 
         Ok(Self {
             state_dir: root.join("state"),
@@ -894,10 +901,34 @@ pub(crate) fn required_directories(vault: bool) -> Vec<&'static str> {
 
 /// The workspace's own `vault/` is required only when the projection lives
 /// there; in existing-vault mode a leftover `vault/` is allowed and unused.
-fn verify_layout(root: &Path, vault: &VaultPolicy) -> Result<(), WorkspaceError> {
+fn verify_layout(root: &Path, vault: &VaultPolicy, reading: bool) -> Result<(), WorkspaceError> {
     for relative in required_directories(vault.uses_workspace_vault()) {
         let path = root.join(relative);
-        ensure_directory(&path)?;
+        // Git omits empty directories. Case journals live in state/cases,
+        // not state/events. Retained blobs are checked by digest on read.
+        // Only absence is optional: reject files and dangling symlinks too.
+        let optional = reading
+            && matches!(
+                relative,
+                "state/events"
+                    | "state/checkpoints"
+                    | "state/staging"
+                    | "state/tmp"
+                    | "state/blobs"
+                    | "state/blobs/sha256"
+                    | "cache"
+                    | "local"
+                    | "exports"
+                    | "vault"
+                    | "vault/Notes"
+                    | "vault/Boards"
+                    | "vault/Inbox"
+            );
+        match ensure_directory(&path) {
+            Err(WorkspaceError::Io { source, .. })
+                if optional && source.kind() == io::ErrorKind::NotFound => {}
+            result => result?,
+        }
     }
     ensure_regular_file(&root.join(LOCK_FILE))?;
     if !vault.enabled && root.join("vault").exists() {

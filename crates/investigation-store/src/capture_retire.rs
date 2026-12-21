@@ -513,6 +513,9 @@ impl<F: DurableFs> Store<F> {
                 return;
             }
         };
+        let staging_root = self.fs.list(Path::new(STAGING_ROOT));
+        let root_missing =
+            matches!(&staging_root, Err(error) if error.kind() == ErrorKind::NotFound);
         let mut bound = BTreeSet::new();
         let mut retirable = Vec::new();
         for declared in &declared {
@@ -528,6 +531,16 @@ impl<F: DurableFs> Store<F> {
             if declared.staging == StagingState::Missing {
                 if finalized {
                     report.staging.retired += 1;
+                } else if root_missing {
+                    report.issues.push(issue(
+                        Severity::Error,
+                        "CAPTURE_STAGING_ROOT_MISSING",
+                        objects,
+                        format!(
+                            "The staging root {STAGING_ROOT} is missing for an unfinalized capture. The journal cannot establish whether the capture had accepted data."
+                        ),
+                        None,
+                    ));
                 } else {
                     report.staging.unallocated += 1;
                     report.issues.push(issue(
@@ -610,7 +623,7 @@ impl<F: DurableFs> Store<F> {
                 Some(retire_argv()),
             ));
         }
-        match self.fs.list(Path::new(STAGING_ROOT)) {
+        match staging_root {
             Ok(entries) => {
                 for entry in entries {
                     let run_id = entry

@@ -271,7 +271,15 @@ impl DurableFs for LocalFs {
         (bytes.len() as u64 <= MAX_CACHE_ENTRY).then_some(bytes)
     }
     fn write_cache(&self, p: &Path, bytes: &[u8]) {
-        if self.dry.is_some() {
+        // A checkout may omit the disposable cache entirely. Do not
+        // materialize it as a side effect of reading the journal.
+        if self.dry.is_some()
+            || !self
+                .root
+                .join("cache")
+                .symlink_metadata()
+                .is_ok_and(|m| m.is_dir())
+        {
             return;
         }
         let _ = write_cache_entry(self, p, bytes);
