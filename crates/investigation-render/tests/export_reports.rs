@@ -321,7 +321,7 @@ fn assert_shape(plan: &ExportPlan, label: &str) {
     assert_eq!(
         plan.manifest().versions.renderer,
         match plan.kind().name {
-            "case-report" => "inv.export.case-report.v28",
+            "case-report" => "inv.export.case-report.v29",
             _ => "inv.export.analysis-report.v20",
         }
     );

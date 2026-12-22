@@ -331,6 +331,16 @@ impl<'a> Inclusion<'a> {
             .collect()
     }
 
+    /// Whether the pinned snapshot holds record `id` and it is withheld.
+    pub fn withholds(&self, id: Id) -> bool {
+        self.withheld.contains_key(&id)
+    }
+
+    /// Whether every record of the pinned snapshot is shown.
+    pub fn withholds_nothing(&self) -> bool {
+        self.withheld.is_empty()
+    }
+
     /// Every shown record that carries caveats, in ID order.
     pub fn caveated(&self) -> Vec<Caveated> {
         self.caveats

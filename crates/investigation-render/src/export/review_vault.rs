@@ -36,9 +36,8 @@
 //! [`super::Omission`], so the manifest, `Start Here.md` and
 //! `Omitted Data.md` agree that the copy is incomplete.
 //!
-//! **Guard.** After planning, every file name and byte is scanned for every
-//! withheld record's ID (prefixed, bare or 32-digit). A hit refuses the
-//! export ([`RenderError::Withheld`]); nothing is written.
+//! **Guard.** The web export that carries these notes guards every file: one
+//! that names a withheld record refuses the export ([`super::withheld`]).
 //!
 //! **Attachments.** Only reviewed derivative Artifacts the audience may see
 //! in full, not withdrawn, whose retained bytes the caller read and checked
@@ -62,8 +61,7 @@
 //! both, so bytes that may hold an identifier are copied when IDs are
 //! canonical, and listed with the reason and reported as an
 //! [`super::Omission`] when a remap would have to rewrite them. A copy
-//! naming a withheld record is refused by the guard below like any other
-//! file. Withdrawn or reclaimed bytes are never read.
+//! naming a withheld record refuses the export like any other file. Withdrawn or reclaimed bytes are never read.
 //!
 //! **Caveat columns.** A view table whose rows include a caveated record
 //! gains an `Audience caveat` column holding the caveats word for word, as
@@ -97,7 +95,7 @@ use investigation_core::{
 
 use super::{
     ExportInput, ExportRenderer, ExportSnapshot, Inclusion, Omission, OmissionReason, Omitted,
-    Statements, dependent_rule, human_files,
+    Statements, dependent_rule, human_files, withheld::ids_in,
 };
 use crate::{
     Audience, Phase, PlanBuilder, PlanPath, RenderError, VerifiedSnapshot, ViewPolicy, layout,
@@ -126,7 +124,9 @@ use crate::{
 /// for public; acquisition times were shown exactly before.
 /// v7 (bn-2mzd): a human-note snapshot whose bytes may hold an identifier is
 /// copied when IDs are canonical, as the case report copies it.
-pub const VERSION: &str = "inv.export.review-vault.v7";
+/// v8 (bn-1baz): why a human file's bytes are not copied in a remapped export
+/// says that they may hold an identifier, not that they do.
+pub const VERSION: &str = "inv.export.review-vault.v8";
 
 /// The vault renderer version whose templates this kind plans.
 pub const TEMPLATES: &str = crate::plan::RENDERER_VERSION;
@@ -245,9 +245,7 @@ impl ExportRenderer for ReviewVault {
         )?;
         let plan = marker::stamp_plan(plan.finish(), &snapshot)?;
 
-        let withheld = withheld_forms(input.inclusion, case_id);
         for entry in plan.entries() {
-            guard(entry.path().as_str(), entry.content(), &withheld)?;
             files.add(
                 entry.phase(),
                 entry.path().clone(),
@@ -256,7 +254,6 @@ impl ExportRenderer for ReviewVault {
             )?;
         }
         for copy in copies.finish().entries() {
-            guard(copy.path().as_str(), copy.content(), &withheld)?;
             files.add(
                 copy.phase(),
                 copy.path().clone(),
@@ -265,8 +262,11 @@ impl ExportRenderer for ReviewVault {
             )?;
         }
         for attachment in attachments.copied {
-            guard(attachment.path.as_str(), &attachment.bytes, &withheld)?;
-            input.copied_verbatim(attachment.path.as_str(), attachment.digest.clone());
+            input.copied_verbatim(
+                attachment.path.as_str(),
+                attachment.digest.clone(),
+                attachment.artifact,
+            );
             files.add(
                 Phase::Records,
                 attachment.path,
@@ -467,52 +467,17 @@ fn hex(digest: &Digest) -> &str {
     digest.as_str().trim_start_matches("sha256:")
 }
 
-/// The IDs `bytes` hold in any letter case (ADR 0026).
-pub(super) fn ids_in(bytes: &[u8]) -> impl Iterator<Item = Id> {
-    let lower = bytes.to_ascii_lowercase();
-    super::identifiers::id_tokens(&lower)
-        .map(|(_, _, id)| id)
-        .collect::<Vec<_>>()
-        .into_iter()
-}
-
 /// Whether `bytes` hold, in any letter case, a record ID of the case, any
 /// other ID whose hash has a digit, or the case head hash.
 pub(super) fn holds_identifiers(bytes: &[u8], identifiers: &Identifiers) -> bool {
     if ids_in(bytes)
+        .into_iter()
         .any(|id| identifiers.ids.contains(&id) || id.hash().bytes().any(|b| b.is_ascii_digit()))
     {
         return true;
     }
     let lower = bytes.to_ascii_lowercase();
     String::from_utf8_lossy(&lower).contains(identifiers.head.as_str())
-}
-
-/// The ID of every withheld record. The case's own ID is the export's
-/// subject and is excepted.
-pub(super) fn withheld_forms(inclusion: &Inclusion<'_>, case_id: Id) -> BTreeSet<Id> {
-    inclusion
-        .exclusions()
-        .iter()
-        .map(|exclusion| exclusion.id)
-        .filter(|id| *id != case_id)
-        .collect()
-}
-
-/// Refuse a planned file that names a withheld record in its path or bytes.
-pub(super) fn guard(path: &str, bytes: &[u8], withheld: &BTreeSet<Id>) -> Result<(), RenderError> {
-    if withheld.is_empty() {
-        return Ok(());
-    }
-    if ids_in(path.as_bytes())
-        .chain(ids_in(bytes))
-        .any(|id| withheld.contains(&id))
-    {
-        return Err(RenderError::Withheld {
-            path: path.to_owned(),
-        });
-    }
-    Ok(())
 }
 
 /// `Start Here.md`: what this folder is, its basis, and how to read it.
@@ -725,24 +690,6 @@ mod tests {
         }
         for text in ["Limit 30 ms", "a case-study", "xobs-abc", "obs-abd"] {
             assert!(!holds_identifiers(text.as_bytes(), &identifiers), "{text}");
-        }
-    }
-
-    #[test]
-    fn the_guard_finds_a_withheld_id_in_a_path_or_body_in_any_case() {
-        let withheld = BTreeSet::from(["obs-a7x".parse().unwrap()]);
-        assert!(guard("a.md", b"clean", &withheld).is_ok());
-        assert!(guard("a.md", b"clean", &BTreeSet::new()).is_ok());
-        assert!(guard("a.md", b"obs-a7x3 is another", &withheld).is_ok());
-        for (path, body) in [
-            ("Cases/c/obs-a7x.md", "x"),
-            ("a.md", "OBS-A7X"),
-            ("a.md", "[[obs-a7x|t]]"),
-        ] {
-            assert!(matches!(
-                guard(path, body.as_bytes(), &withheld),
-                Err(RenderError::Withheld { .. })
-            ));
         }
     }
 }

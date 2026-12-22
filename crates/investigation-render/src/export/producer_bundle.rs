@@ -104,7 +104,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{
-    ExportInput, ExportRenderer, Omission, OmissionReason, Omitted, dependent_rule,
+    ExportInput, ExportRenderer, GuardScope, Omission, OmissionReason, Omitted, dependent_rule,
     identifiers::may_hold_identifier,
 };
 use crate::{Phase, PlanBuilder, PlanPath, RenderError};
@@ -399,6 +399,11 @@ pub struct ProducerBundleRenderer;
 impl ExportRenderer for ProducerBundleRenderer {
     fn version(&self) -> &'static str {
         RENDERER_VERSION
+    }
+
+    /// Its text is authored and may name any record; its copies may not.
+    fn guard(&self) -> GuardScope {
+        GuardScope::Copies
     }
 
     fn plan(&self, input: &ExportInput<'_>, files: &mut PlanBuilder) -> Result<(), RenderError> {
@@ -701,6 +706,7 @@ fn plan_run(
     };
     let mut layout = Layout::default();
     let mut planned = Planned {
+        run: record.header.id,
         folder: &folder,
         files,
     };
@@ -719,6 +725,8 @@ fn plan_run(
 
 /// The run folder and the plan its files go into.
 struct Planned<'f> {
+    /// The Run the folder is for.
+    run: Id,
     folder: &'f str,
     files: &'f mut PlanBuilder,
 }
@@ -756,7 +764,13 @@ fn copy_artifact(
         }
         Some((digest, bytes)) => {
             let file = planned.add(&format!("{FILES_FOLDER}/{path}"), bytes)?;
-            shown.input.copied_verbatim(&file, digest);
+            // The Run declares the path, so a refusal over it names the Run.
+            let held_by = if shown.input.names_withheld(path.as_bytes()).is_some() {
+                planned.run
+            } else {
+                reference.id
+            };
+            shown.input.copied_verbatim(&file, digest, held_by);
             Ok(Some(file))
         }
         None => Ok(None),
@@ -875,7 +889,9 @@ fn plan_envelope_run(
     };
     if let Some((digest, bytes)) = original {
         let path = planned.add(ENVELOPE_FILE, bytes)?;
-        shown.input.copied_verbatim(&path, digest.clone());
+        shown
+            .input
+            .copied_verbatim(&path, digest.clone(), planned.run);
         run.original = Some(BundleFile {
             path: path.clone(),
             sha256: digest.clone(),
@@ -1181,7 +1197,9 @@ fn plan_captured_run(
         };
         if let Some((digest, bytes)) = copied {
             let path = planned.add(CAPTURE_MANIFEST_FILE, bytes)?;
-            shown.input.copied_verbatim(&path, digest.clone());
+            shown
+                .input
+                .copied_verbatim(&path, digest.clone(), planned.run);
             run.original = Some(BundleFile {
                 path,
                 sha256: digest,

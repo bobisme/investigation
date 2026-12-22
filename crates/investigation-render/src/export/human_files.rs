@@ -21,6 +21,10 @@
 //! in every file it writes. Captured bytes that may hold one are therefore
 //! listed but not copied, so a copy is always exactly the captured bytes,
 //! and each one is reported as an [`super::Omission`] (bn-1vg8).
+//!
+//! A snapshot whose vault path names a record withheld from the audience
+//! refuses the export, and so do copied bytes that name one
+//! ([`super::withheld`], bn-1baz).
 
 use std::{collections::BTreeSet, fmt::Write as _};
 
@@ -40,8 +44,11 @@ const NOT_RETAINED: &str = "bytes not retained";
 const WITHDRAWN: &str = "availability withdrawn: no bytes are copied through this reference";
 /// A remapped export rewrites every identifier in every file body, so a copy
 /// of bytes holding one would differ from the captured bytes it claims to be.
-const HOLDS_IDENTIFIERS: &str =
-    "not copied: the captured bytes hold identifiers that this export remaps";
+/// [`may_hold_identifier`] also matches long hex that is no identifier, such
+/// as a commit hash, so the words claim no more than that.
+const HOLDS_IDENTIFIERS: &str = "not copied: this export remaps identifiers, and the captured \
+     bytes hold text that may be one (an ID like a record's, or 32 or more hex digits in a row, \
+     as in a commit hash)";
 
 /// One snapshot shown in an export.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,12 +85,23 @@ pub(crate) fn plan(
         let Some(annotation) = state.revision(snapshot.annotation) else {
             continue;
         };
-        let source = artifact_body(state, snapshot.artifact).map(|body| body.source);
-        if !input.includes(annotation)
-            || !visible(snapshot.artifact)
-            || !source.is_some_and(visible)
-        {
+        let Some(source) = artifact_body(state, snapshot.artifact).map(|body| body.source) else {
             continue;
+        };
+        if !input.includes(annotation) || !visible(snapshot.artifact) || !visible(source) {
+            continue;
+        }
+        // A refusal names the Source: its title may repeat the path, and
+        // raising it leaves out the Artifact and the snapshot too.
+        if let Some(record) = input.names_withheld(snapshot.file.path.as_bytes()) {
+            return Err(RenderError::Withheld {
+                path: snapshot.file.path.clone(),
+                copy_of: None,
+                record,
+                held_by: Some(source.id),
+                audience: input.audience,
+                remap_leaves_out: false,
+            });
         }
         let withdrawn = input.inclusion.availability_withdrawn(snapshot.artifact.id);
         let member = match input.retained.get(&snapshot.sha256) {
@@ -104,7 +122,7 @@ pub(crate) fn plan(
                         bytes.to_vec(),
                         None,
                     )?;
-                    input.copied_verbatim(&member, snapshot.sha256.clone());
+                    input.copied_verbatim(&member, snapshot.sha256.clone(), source.id);
                 }
                 Ok(member)
             }

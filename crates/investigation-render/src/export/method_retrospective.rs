@@ -39,7 +39,9 @@ use investigation_core::{
 };
 use serde_json::Value;
 
-use super::{ExportInput, ExportRenderer, Omission, Omitted, caveats_approved, dependent_rule};
+use super::{
+    ExportInput, ExportRenderer, GuardScope, Omission, Omitted, caveats_approved, dependent_rule,
+};
 use crate::{
     Phase, PlanBuilder, PlanPath, RenderError,
     evidence::prose,
@@ -69,6 +71,11 @@ pub struct MethodRetrospective;
 impl ExportRenderer for MethodRetrospective {
     fn version(&self) -> &'static str {
         VERSION
+    }
+
+    /// Its text is authored and may name any record; its copies may not.
+    fn guard(&self) -> GuardScope {
+        GuardScope::Copies
     }
 
     fn plan(&self, input: &ExportInput<'_>, files: &mut PlanBuilder) -> Result<(), RenderError> {

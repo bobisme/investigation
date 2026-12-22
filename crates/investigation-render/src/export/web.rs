@@ -98,7 +98,9 @@ pub const KIND: &str = "web";
 /// copied, and the omission is gone.
 /// v4 (bn-2war): the `case-report.md` it holds words a copied human file as
 /// `case-report.v28`.
-pub const VERSION: &str = "inv.export.web.v4";
+/// v5 (bn-1baz): why a human file's bytes are not copied in a remapped export
+/// says that they may hold an identifier, not that they do.
+pub const VERSION: &str = "inv.export.web.v5";
 
 /// The first page.
 pub const INDEX_FILE: &str = "index.html";
@@ -119,11 +121,10 @@ impl ExportRenderer for Web {
 
     fn plan(&self, input: &ExportInput<'_>, files: &mut PlanBuilder) -> Result<(), RenderError> {
         let case_id = input.case.case_id();
-        let withheld = review_vault::withheld_forms(input.inclusion, case_id);
         // Every omission is reported before the notes that state
         // completeness are planned.
-        let sources = source_pages(input, &withheld);
-        let report = written_report(input, &withheld);
+        let sources = source_pages(input);
+        let report = written_report(input);
 
         let mut vault = PlanBuilder::new(files.generation().clone());
         ReviewVault.plan(input, &mut vault)?;
@@ -175,7 +176,6 @@ impl ExportRenderer for Web {
             index_page(input, &site, &sections, report, &title),
         ));
         for (phase, path, html) in pages {
-            review_vault::guard(&path, html.as_bytes(), &withheld)?;
             files.add(phase, PlanPath::new(path)?, html, None)?;
         }
         // The review copy's exact bytes, and the generated report with the
@@ -187,7 +187,6 @@ impl ExportRenderer for Web {
                 continue;
             }
             if copied.insert(path.to_owned()) {
-                review_vault::guard(path, entry.content(), &withheld)?;
                 files.add(
                     entry.phase(),
                     entry.path().clone(),
@@ -234,7 +233,7 @@ fn source_path(artifact: Id) -> String {
 
 /// The source page of each shown Artifact whose text may be shown, by
 /// artifact ID. Each one left out is reported.
-fn source_pages(input: &ExportInput<'_>, withheld: &BTreeSet<Id>) -> BTreeMap<Id, String> {
+fn source_pages(input: &ExportInput<'_>) -> BTreeMap<Id, String> {
     let state = input.case.state();
     let identifiers = review_vault::case_identifiers(input);
     let mut pages = BTreeMap::new();
@@ -268,7 +267,7 @@ fn source_pages(input: &ExportInput<'_>, withheld: &BTreeSet<Id>) -> BTreeMap<Id
             omit(OmissionReason::NotText);
             continue;
         }
-        if review_vault::ids_in(bytes).any(|named| withheld.contains(&named)) {
+        if input.names_withheld(bytes).is_some() {
             omit(OmissionReason::BytesHoldIdentifiers);
             continue;
         }
@@ -333,7 +332,7 @@ struct Shown<'r> {
     record: &'r Record,
 }
 
-fn written_report<'r>(input: &ExportInput<'r>, withheld: &BTreeSet<Id>) -> Option<Shown<'r>> {
+fn written_report<'r>(input: &ExportInput<'r>) -> Option<Shown<'r>> {
     let level = match input.audience {
         Audience::Public => ClassificationLevel::Public,
         Audience::Internal => ClassificationLevel::Internal,
@@ -345,7 +344,7 @@ fn written_report<'r>(input: &ExportInput<'r>, withheld: &BTreeSet<Id>) -> Optio
         return None;
     }
     let text = record.body["text"].as_str().unwrap_or_default();
-    if review_vault::ids_in(text.as_bytes()).any(|id| withheld.contains(&id)) {
+    if input.names_withheld(text.as_bytes()).is_some() {
         input.omit(
             Omission::new(Omitted::WrittenReport, OmissionReason::RestsOnWithheld)
                 .of(record.header.id),

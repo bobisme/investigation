@@ -2,7 +2,14 @@
 
 use std::{fmt, io};
 
-use investigation_core::wire::{ErrorCode, Failure};
+use investigation_core::{
+    PROGRAM_NAME,
+    identity::Id,
+    wire::{ErrorCode, Failure},
+};
+use serde_json::json;
+
+use crate::Audience;
 
 #[derive(Debug)]
 pub enum RenderError {
@@ -16,9 +23,22 @@ pub enum RenderError {
     Snapshot(Failure),
     /// A filesystem operation failed. `path` is relative to the workspace.
     Io { path: String, error: io::Error },
-    /// A review export planned a file naming a record its audience policy
-    /// withheld. Nothing is written; the planner must leave the record out.
-    Withheld { path: String },
+    /// An export would name a record its audience policy withheld, in a
+    /// guarded file or in the path of a human file it lists (bn-1baz).
+    /// Nothing is written. For the publisher only.
+    Withheld {
+        /// The planned file, or the listed human file's own path.
+        path: String,
+        /// The person-owned file a planned copy was captured from.
+        copy_of: Option<String>,
+        /// The withheld record it names.
+        record: Id,
+        /// The shown record to raise so the text is left out, when known.
+        held_by: Option<Id>,
+        audience: Audience,
+        /// Whether remapping IDs would leave the file out.
+        remap_leaves_out: bool,
+    },
 }
 
 impl RenderError {
@@ -37,7 +57,35 @@ impl RenderError {
                 Failure::new(ErrorCode::IntegrityFailure, self.to_string())
             }
             Self::Io { .. } => Failure::new(ErrorCode::IoFailure, self.to_string()),
-            Self::Withheld { .. } => Failure::new(ErrorCode::GateFailed, self.to_string()),
+            Self::Withheld {
+                path,
+                copy_of,
+                record,
+                held_by,
+                ..
+            } => {
+                let mut failure = Failure::new(ErrorCode::GateFailed, self.to_string());
+                failure.error.actual = Some(json!({
+                    "file": path,
+                    "copy_of": copy_of,
+                    "names_withheld": record,
+                    "held_by": held_by,
+                }));
+                if held_by.is_some() {
+                    failure = failure.with_argv(
+                        [
+                            PROGRAM_NAME,
+                            "schema",
+                            "classification.raise",
+                            "--format",
+                            "json",
+                        ]
+                        .map(str::to_owned)
+                        .to_vec(),
+                    );
+                }
+                failure
+            }
         }
     }
 }
@@ -60,11 +108,44 @@ impl fmt::Display for RenderError {
             ),
             Self::Snapshot(failure) => write!(formatter, "{failure}"),
             Self::Io { path, error } => write!(formatter, "{path}: {error}"),
-            Self::Withheld { path } => write!(
-                formatter,
-                "The review export was refused: {path} would name a record the audience policy \
-                 withheld. Nothing was written."
-            ),
+            Self::Withheld {
+                path,
+                copy_of,
+                record,
+                held_by,
+                audience,
+                remap_leaves_out,
+            } => {
+                write!(formatter, "The export was refused: {path}")?;
+                if let Some(original) = copy_of {
+                    write!(formatter, ", the captured copy of {original},")?;
+                }
+                write!(
+                    formatter,
+                    " names {record}, which is withheld from the {} audience, so it would tell \
+                     that audience the record exists. Nothing was written. ",
+                    audience.as_str()
+                )?;
+                if let Some(held_by) = held_by {
+                    let level = match audience {
+                        Audience::Public => "internal",
+                        Audience::Internal | Audience::Restricted => "restricted",
+                    };
+                    write!(
+                        formatter,
+                        "The text comes from {held_by}: raise {held_by} to {level} with the \
+                         operation classification.raise, and export again without it. Or export"
+                    )?;
+                } else {
+                    formatter.write_str("Export")?;
+                }
+                if *remap_leaves_out {
+                    formatter.write_str(
+                        " with --remap-ids, which copies no file that holds a record ID, or",
+                    )?;
+                }
+                write!(formatter, " for an audience that may see {record}.")
+            }
         }
     }
 }

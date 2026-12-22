@@ -25,7 +25,7 @@ use investigation_core::{
     wire::{Digest, ErrorCode, Failure},
 };
 use investigation_render::export::{
-    self, ExportSnapshot, KindSpec, Pin, ReportState, plan_export_remap, source::read_retained,
+    self, ExportSnapshot, KindSpec, Pin, ReportState, plan_report, source::read_retained,
     without_appendix,
 };
 use investigation_store::Store;
@@ -268,8 +268,8 @@ pub(crate) fn run(
     let digests = required_digests(spec, &snapshot, audience);
     let retained =
         read_retained(store, &digests).map_err(|failure| failure.with_argv(retry(short)))?;
-    let plan =
-        plan_export_remap(spec, &snapshot, audience, &retained, false).map_err(plan_failure)?;
+    // Only the main file is printed, so the copies beside it are left out.
+    let plan = plan_report(spec, &snapshot, audience, &retained).map_err(plan_failure)?;
     let banner = status_lines(&plan);
     let draft = !final_(&plan, &snapshot, case);
     let routes = if draft {

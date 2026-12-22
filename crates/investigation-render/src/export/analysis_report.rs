@@ -17,7 +17,7 @@
 //! `report_blocks`.
 
 use super::{
-    ExportInput, ExportRenderer,
+    ExportInput, ExportRenderer, GuardScope,
     report_blocks::{Appendix, Report},
 };
 use crate::{Phase, PlanBuilder, PlanPath, RenderError};
@@ -109,6 +109,11 @@ pub struct AnalysisReport;
 impl ExportRenderer for AnalysisReport {
     fn version(&self) -> &'static str {
         VERSION
+    }
+
+    /// Its text is authored and may name any record; its copies may not.
+    fn guard(&self) -> GuardScope {
+        GuardScope::Copies
     }
 
     fn plan(&self, input: &ExportInput<'_>, files: &mut PlanBuilder) -> Result<(), RenderError> {

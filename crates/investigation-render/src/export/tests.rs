@@ -60,6 +60,7 @@ fn export_planner_sources_have_no_filesystem_clock_or_randomness() {
         ("export/handoff.rs", include_str!("handoff.rs")),
         ("export/review_vault.rs", include_str!("review_vault.rs")),
         ("export/web.rs", include_str!("web.rs")),
+        ("export/withheld.rs", include_str!("withheld.rs")),
         ("export/web/markdown.rs", include_str!("web/markdown.rs")),
     ];
     let forbidden = [
@@ -147,6 +148,7 @@ fn no_export_source_reaches_the_network_a_process_or_a_model() {
         // `web/markdown.rs` is left out: it names the https scheme to decide
         // which authored links a report keeps, and opens nothing.
         ("export/web.rs", include_str!("web.rs")),
+        ("export/withheld.rs", include_str!("withheld.rs")),
     ];
     let forbidden = [
         ["std", "::net"].concat(),

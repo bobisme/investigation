@@ -457,19 +457,28 @@ impl Remapper {
 }
 
 /// The files a kind copied byte for byte from retained evidence, by planned
-/// path, with the digest they must keep (bn-397s). A kind reports each
+/// path, with the digest they must keep (bn-397s) and the record that holds
+/// them, which a refusal names (bn-1baz). A kind reports each
 /// through [`super::ExportInput::copied_verbatim`]; the remapper checks them
 /// after rewriting.
 #[derive(Debug, Default)]
-pub struct Verbatim(RefCell<BTreeMap<String, Digest>>);
+pub struct Verbatim(RefCell<BTreeMap<String, (Digest, Id)>>);
 
 impl Verbatim {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub(super) fn report(&self, path: &str, digest: Digest) {
-        self.0.borrow_mut().insert(path.to_owned(), digest);
+    pub(super) fn report(&self, path: &str, digest: Digest, held_by: Id) {
+        self.0
+            .borrow_mut()
+            .insert(path.to_owned(), (digest, held_by));
+    }
+
+    /// The record whose retained bytes the file planned at `path` copies;
+    /// `None` when it is not a copy.
+    pub(super) fn held_by(&self, path: &str) -> Option<Id> {
+        self.0.borrow().get(path).map(|(_, held_by)| *held_by)
     }
 
     /// `entries` as (planned path, written path, written bytes): every
@@ -481,7 +490,7 @@ impl Verbatim {
         let expected = self.0.borrow();
         let mut seen = 0;
         for (planned, written, bytes) in entries {
-            let Some(digest) = expected.get(planned) else {
+            let Some((digest, _)) = expected.get(planned) else {
                 continue;
             };
             seen += 1;
@@ -688,7 +697,10 @@ mod tests {
     #[test]
     fn a_verbatim_copy_must_be_planned_and_keep_its_digest() {
         let verbatim = Verbatim::new();
-        verbatim.report("runs/0001/files/out.json", hash_bytes(b"exact\n"));
+        let artifact = "art-a7x".parse().unwrap();
+        verbatim.report("runs/0001/files/out.json", hash_bytes(b"exact\n"), artifact);
+        assert_eq!(verbatim.held_by("runs/0001/files/out.json"), Some(artifact));
+        assert_eq!(verbatim.held_by("producer-bundle.json"), None);
         let path = "runs/0001/files/out.json";
         assert!(
             verbatim

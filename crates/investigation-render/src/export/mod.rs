@@ -63,6 +63,10 @@
 //!   is empty, creating every file without replacing anything, and the
 //!   manifest last. A failed write removes what it created.
 //!
+//! - A planned file that names a record withheld from the audience refuses
+//!   the export (the `withheld` module): every file of a kind, or its copies
+//!   of retained bytes alone when [`ExportRenderer::guard`] says so.
+//!
 //! Adding a kind: write a unit type implementing [`ExportRenderer`] in a new
 //! module here (pure: the planner purity test lists it), set it as the
 //! `renderer` of its [`KINDS`] row, and add the module to the purity test.
@@ -130,6 +134,7 @@ pub mod source;
 mod status;
 pub mod verify;
 pub mod web;
+mod withheld;
 mod write;
 
 use std::fmt;
@@ -162,6 +167,7 @@ pub use report_blocks::without_appendix;
 pub use retained::{DigestMismatch, Retained};
 pub use snapshot::{ExportSnapshot, Pin};
 pub use status::{ReportState, ReportStatus, StatusSlot};
+pub use withheld::GuardScope;
 pub use write::{Written, write_export};
 
 /// Version of the shared pipeline: snapshot pinning, manifest and
@@ -237,6 +243,12 @@ pub trait ExportRenderer: Sync {
     /// What one export covers; a case unless the kind says otherwise.
     fn scope(&self) -> Scope {
         Scope::Case
+    }
+
+    /// Which of the planned files may not name a withheld record. A kind
+    /// that does not choose is refused for any file that names one.
+    fn guard(&self) -> GuardScope {
+        GuardScope::EveryFile
     }
 
     /// Add this kind's files to `files`. Show a record's content only when
@@ -439,13 +451,26 @@ impl ExportInput<'_> {
         self.omissions.report(omission);
     }
 
+    /// The first record withheld from this audience that `text` names by ID,
+    /// in any letter case; the case itself is excepted.
+    pub fn names_withheld(&self, text: &[u8]) -> Option<Id> {
+        if self.inclusion.withholds_nothing() {
+            return None;
+        }
+        let case = self.case.case_id();
+        withheld::ids_in(text)
+            .into_iter()
+            .find(|id| *id != case && self.inclusion.withholds(*id))
+    }
+
     /// Report that the file planned at `path` is a byte-for-byte copy of
-    /// retained evidence with `digest`. The plan is refused if the file is
+    /// retained evidence with `digest`, held by the shown record `held_by`.
+    /// The plan is refused if the file names a withheld record (bn-1baz), is
     /// missing or, after identifiers are remapped, hashes to anything else
     /// (bn-397s). Copy bytes into a remapped export only when the shared
     /// identifier guard (`may_hold_identifier`) finds nothing in them.
-    pub fn copied_verbatim(&self, path: &str, digest: Digest) {
-        self.verbatim.report(path, digest);
+    pub fn copied_verbatim(&self, path: &str, digest: Digest, held_by: Id) {
+        self.verbatim.report(path, digest, held_by);
     }
 
     /// Why content resting on the records `ids` names may not appear:
@@ -832,6 +857,30 @@ pub fn plan_export_remap(
     retained: &Retained,
     remap_ids: bool,
 ) -> Result<ExportPlan, ExportError> {
+    plan_case(kind, snapshot, audience, retained, remap_ids, true)
+}
+
+/// The plan of a report kind without the copies of retained bytes it would
+/// put beside its main file, for a caller that prints that file alone. The
+/// main file is the one [`plan_export_with`] plans, byte for byte. What a
+/// copy names is not shown, so it refuses nothing here.
+pub fn plan_report(
+    kind: &'static KindSpec,
+    snapshot: &ExportSnapshot,
+    audience: Audience,
+    retained: &Retained,
+) -> Result<ExportPlan, ExportError> {
+    plan_case(kind, snapshot, audience, retained, false, false)
+}
+
+fn plan_case(
+    kind: &'static KindSpec,
+    snapshot: &ExportSnapshot,
+    audience: Audience,
+    retained: &Retained,
+    remap_ids: bool,
+    copies: bool,
+) -> Result<ExportPlan, ExportError> {
     let renderer = kind
         .renderer
         .ok_or(ExportError::KindNotAvailable { kind: kind.name })?;
@@ -872,11 +921,17 @@ pub fn plan_export_remap(
     };
     let mut files = PlanBuilder::new(generation.clone());
     renderer.plan(&input, &mut files)?;
+    let mut files = files.finish();
+    let none = Verbatim::new();
+    if !copies {
+        files = without_copies(&files, &verbatim)?;
+    }
+    withheld::guard(&input, &files, renderer.guard())?;
     let files = remapper.plan(
-        files.finish(),
+        files,
         &verified_chain(snapshot),
         case.state().records().map(|record| record.header.id),
-        &verbatim,
+        if copies { &verbatim } else { &none },
     )?;
     if files.entry(MANIFEST_FILE).is_some() {
         return Err(RenderError::DuplicatePath(MANIFEST_FILE.to_owned()).into());
@@ -915,6 +970,22 @@ pub fn plan_export_remap(
     );
     plan.status = status;
     Ok(plan)
+}
+
+/// `files` without the byte-for-byte copies `verbatim` reports.
+fn without_copies(files: &RenderPlan, verbatim: &Verbatim) -> Result<RenderPlan, RenderError> {
+    let mut kept = PlanBuilder::new(files.generation().clone());
+    for entry in files.entries() {
+        if verbatim.held_by(entry.path().as_str()).is_none() {
+            kept.add(
+                entry.phase(),
+                entry.path().clone(),
+                entry.content().to_vec(),
+                entry.projects(),
+            )?;
+        }
+    }
+    Ok(kept.finish())
 }
 
 /// Every head hash the case's verified journal has had: the pinned chain

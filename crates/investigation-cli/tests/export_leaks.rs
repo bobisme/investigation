@@ -46,6 +46,11 @@
 //! - no audience copy shows a Decision or Conclusion in a stronger effective
 //!   state than the full (`restricted`) copy.
 //!
+//! **Naming a withheld record** (bn-1baz). The matrix fixtures hold no text
+//! that names a withheld record, since the web export refuses such a case.
+//! `evidence_naming_a_withheld_record_refuses_every_kind_that_would_copy_it`
+//! plants one per channel and holds every kind in the registry to it.
+//!
 //! The workspace archive is the full-recovery product with its own scope: it
 //! is made only for `restricted`, refuses `--remap-ids`, and is checked for
 //! the dirty-vault canary and copied-byte integrity.
@@ -202,6 +207,10 @@ struct Contract {
     kind: &'static str,
     audiences: Audiences,
     shows: &'static [Channel],
+    /// Whether no file at all may name a withheld record (bn-1baz). When
+    /// false, only copied evidence and human-file paths may not: the kind
+    /// shows authored text as recorded, IDs included.
+    guards_text: bool,
 }
 
 /// Every export kind's contract. A kind added to `export::KINDS` must be
@@ -211,6 +220,7 @@ const CONTRACTS: &[Contract] = &[
         kind: "handoff",
         audiences: Audiences::Review,
         shows: &[Channel::Derived, Channel::Lesson, Channel::Statement],
+        guards_text: false,
     },
     Contract {
         kind: "case-report",
@@ -225,11 +235,13 @@ const CONTRACTS: &[Contract] = &[
             Channel::NoteBytes,
             Channel::RunMeta,
         ],
+        guards_text: false,
     },
     Contract {
         kind: "analysis-report",
         audiences: Audiences::Review,
         shows: &[Channel::Statement, Channel::Lesson, Channel::RunMeta],
+        guards_text: false,
     },
     Contract {
         kind: "decision-record",
@@ -240,11 +252,13 @@ const CONTRACTS: &[Contract] = &[
             Channel::NotePath,
             Channel::NoteBytes,
         ],
+        guards_text: false,
     },
     Contract {
         kind: "method-retrospective",
         audiences: Audiences::Review,
         shows: &[Channel::Lesson, Channel::RunMeta],
+        guards_text: false,
     },
     // The record notes rendered as HTML, the generated case report,
     // and the retained text of each shown artifact (bn-3jki).
@@ -269,16 +283,19 @@ const CONTRACTS: &[Contract] = &[
             Channel::RunFile,
             Channel::RunMeta,
         ],
+        guards_text: true,
     },
     Contract {
         kind: "workspace-archive",
         audiences: Audiences::Recovery,
         shows: &Channel::ALL,
+        guards_text: false,
     },
     Contract {
         kind: "producer-bundle",
         audiences: Audiences::Review,
         shows: &[Channel::RunFile, Channel::RunBytes, Channel::RunMeta],
+        guards_text: false,
     },
 ];
 
@@ -2420,7 +2437,7 @@ fn a_web_export_shows_only_the_human_files_and_caveats_its_audience_may_see() {
         let remapped = export(&planted, "web", audience, true, None).unwrap();
         let ids = row(&web_section(&remapped, "human-files", false).unwrap());
         assert!(
-            ids.contains("not copied: the captured bytes hold identifiers that this export remaps"),
+            ids.contains("not copied: this export remaps identifiers, and the captured bytes hold text that may be one"),
             "{ids}"
         );
         assert!(!remapped.files.contains_key(&member));
@@ -2641,4 +2658,268 @@ fn a_web_export_never_promotes_another_answer_over_a_withheld_leading_outcome() 
     );
     assert!(text.contains("Our current answer is not stated in this copy,"));
     assert!(!text.contains("<li>Answer: <a "), "{text}");
+}
+
+/// Where the tests below name the withheld observation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Naming {
+    /// A human note's captured bytes.
+    NoteBytes,
+    /// A human note's vault path.
+    NotePath,
+    /// A producer run's artifact bytes.
+    RunBytes,
+    /// A producer run's artifact file name.
+    RunFile,
+    /// A producer run's intent, in its envelope.
+    RunIntent,
+    /// A conclusion's statement.
+    Statement,
+}
+
+/// The hostile fixture with one public record of `naming` that names the
+/// restricted observation, so every lower audience may see the text.
+fn planted_naming(naming: Naming) -> Planted {
+    let planted = planted("hostile");
+    let wrap = |token: &str| token.to_owned();
+    let mut layer = Layer {
+        workspace: &planted.workspace,
+        inputs: planted.root.join("inputs"),
+        below_root: "",
+        case: planted.case.clone(),
+        wrap: &wrap,
+        keys: 100_000,
+        revisions: std::cell::RefCell::default(),
+    };
+    let id = planted.withheld_observation.as_str();
+    // An ID in capitals is still the ID.
+    let text = format!("See {}.\n", id.to_uppercase());
+    match naming {
+        Naming::NoteBytes => {
+            layer.snapshot_note("Notes/aside.md", text.as_bytes(), PUBLIC_LEVEL);
+        }
+        Naming::NotePath => {
+            layer.snapshot_note(&format!("Notes/{id}.md"), b"Plain words.\n", PUBLIC_LEVEL);
+        }
+        Naming::Statement => {
+            let conclusion = layer.conclusion(format!("The limit holds, see {id}."), &[]);
+            layer.clear(&conclusion);
+        }
+        Naming::RunBytes | Naming::RunFile | Naming::RunIntent => {
+            let file = if naming == Naming::RunFile {
+                format!("{id}.json")
+            } else {
+                "naming-output.json".to_owned()
+            };
+            let bytes = if naming == Naming::RunBytes {
+                text.as_str()
+            } else {
+                "{}\n"
+            };
+            let label = if naming == Naming::RunIntent {
+                format!("Repeat {id}")
+            } else {
+                "Repeat the check".to_owned()
+            };
+            layer.input(&file, bytes.as_bytes());
+            let envelope = json!({
+                "schema_version": "inv.producer-run.v1",
+                "producer": {"name": "example-benchmark", "instance": "naming"},
+                "external_run_id": "naming-run", "intent": {"label": label},
+                "execution": {"state": "completed", "exit_code": 0}, "environment": {},
+                "artifacts": [{"role": "original-output", "path": file,
+                    "classification": PUBLIC_LEVEL}],
+                "assertions": [], "controls": [], "limitations": [],
+                "classification": PUBLIC_LEVEL
+            });
+            let path = layer.input("naming.envelope.json", envelope.to_string().as_bytes());
+            ok(
+                &planted.workspace,
+                &[
+                    "--actor",
+                    ACTOR,
+                    "--case",
+                    &planted.case,
+                    "source",
+                    "ingest",
+                    "--input",
+                    path.to_str().unwrap(),
+                ],
+                None,
+            );
+        }
+    }
+    drop(layer);
+    planted
+}
+
+/// The audiences below `restricted`, each with and without remapped IDs.
+const LOWER: [(Audience, bool); 3] = [
+    (Audience::Internal, false),
+    (Audience::Internal, true),
+    (Audience::Public, false),
+];
+
+/// Files of `exported` that name `id` in their path or bytes, before any
+/// remap: a remapped ID still says that the record exists.
+fn files_naming(exported: &Exported, id: &str) -> Vec<String> {
+    exported
+        .restored
+        .iter()
+        .filter(|(path, text)| {
+            format!("{path}\n{text}")
+                .to_ascii_lowercase()
+                .contains(&id.to_ascii_lowercase())
+        })
+        .map(|(path, _)| path.clone())
+        .collect()
+}
+
+/// bn-1baz: a copied human note or producer file that names a withheld
+/// record told the audience that the record exists; only the web export
+/// refused. Now every kind in the registry either refuses, naming the file,
+/// the withheld record and the record to raise, or holds no copy that names
+/// it. Raising the record it names clears the export.
+#[test]
+fn evidence_naming_a_withheld_record_refuses_every_kind_that_would_copy_it() {
+    for (naming, channel) in [
+        (Naming::NoteBytes, Channel::NoteBytes),
+        (Naming::NotePath, Channel::NotePath),
+        (Naming::RunBytes, Channel::RunBytes),
+        (Naming::RunFile, Channel::RunBytes),
+        (Naming::RunIntent, Channel::RunBytes),
+    ] {
+        let planted = planted_naming(naming);
+        let retained = retained_digests(&planted.workspace);
+        let id = planted.withheld_observation.as_str();
+        let check = |label: &str, name: &str, exported: &Exported| {
+            let named = files_naming(exported, id);
+            let contract = contract(name);
+            for path in &named {
+                let bytes = exported.files.get(path);
+                assert!(
+                    !contract.guards_text
+                        && !copied(path)
+                        && bytes.is_none_or(|bytes| !retained.contains(&hex(bytes))),
+                    "{label}: {path} names withheld {id}"
+                );
+            }
+        };
+        let mut raise = BTreeSet::new();
+        for name in case_kinds() {
+            for (audience, remap) in LOWER {
+                let label = format!("{naming:?} {name} {} remap={remap}", audience.as_str());
+                let remapped = remap || audience == Audience::Public;
+                // Bytes and envelopes that hold an ID are never copied into a
+                // remapped export; a path is refused in both.
+                let must_refuse = contract(name).shows.contains(&channel)
+                    && (!remapped || matches!(naming, Naming::NotePath | Naming::RunFile));
+                match export(&planted, name, audience, remap, None) {
+                    Ok(exported) => {
+                        assert!(!must_refuse, "{label}: written");
+                        check(&label, name, &exported);
+                    }
+                    Err(refusal) => {
+                        assert!(must_refuse || contract(name).guards_text, "{refusal:#}");
+                        let error = &refusal["error"];
+                        assert_eq!(error["code"], "GATE_FAILED", "{label}: {refusal:#}");
+                        assert_eq!(error["actual"]["names_withheld"], id, "{label}");
+                        let message = error["message"].as_str().unwrap();
+                        let held_by = error["actual"]["held_by"].as_str().unwrap();
+                        for part in [error["actual"]["file"].as_str().unwrap(), id, held_by] {
+                            assert!(message.contains(part), "{label}: {message}");
+                        }
+                        if naming == Naming::NoteBytes {
+                            assert!(message.contains("Notes/aside.md"), "{label}: {message}");
+                        }
+                        assert_eq!(
+                            message.contains("--remap-ids"),
+                            !remapped && matches!(naming, Naming::NoteBytes | Naming::RunBytes)
+                                || !remapped
+                                    && error["actual"]["file"]
+                                        .as_str()
+                                        .is_some_and(|file| file.ends_with("/producer-run.json")),
+                            "{label}: {message}"
+                        );
+                        raise.insert((name, held_by.to_owned()));
+                    }
+                }
+            }
+            // Nothing is withheld from `restricted`, so nothing is refused.
+            export(&planted, name, Audience::Restricted, false, None).unwrap();
+        }
+        // Not vacuous, and the refusal's advice works for the kind it was
+        // given for.
+        assert!(!raise.is_empty(), "{naming:?}: no kind refuses");
+        let wrap = |token: &str| token.to_owned();
+        let mut layer = Layer {
+            workspace: &planted.workspace,
+            inputs: planted.root.join("inputs"),
+            below_root: "",
+            case: planted.case.clone(),
+            wrap: &wrap,
+            keys: 200_000,
+            revisions: std::cell::RefCell::default(),
+        };
+        let records: BTreeSet<&str> = raise.iter().map(|(_, record)| record.as_str()).collect();
+        for record in &records {
+            layer.raise(record);
+        }
+        drop(layer);
+        for (name, _) in &raise {
+            for (audience, remap) in LOWER {
+                let label = format!("raised {naming:?} {name} {}", audience.as_str());
+                let exported = export(&planted, name, audience, remap, None)
+                    .unwrap_or_else(|refusal| panic!("{label}: {refusal:#}"));
+                assert_eq!(files_naming(&exported, id), [""; 0], "{label}");
+            }
+        }
+    }
+}
+
+/// `report` prints the main file alone, so a copy it does not print refuses
+/// nothing; a human file's path is in what it prints, so that does.
+#[test]
+fn report_is_refused_only_over_what_it_prints() {
+    for (naming, kind, code) in [
+        (Naming::NoteBytes, "case", 0),
+        (Naming::NoteBytes, "decision", 0),
+        (Naming::NotePath, "case", 5),
+        (Naming::NotePath, "decision", 5),
+    ] {
+        let planted = planted_naming(naming);
+        let args = ["--case", &planted.case, "report", "--kind", kind];
+        let (exit, value) = invoke(&planted.workspace, &args, None);
+        assert_eq!(exit, code, "{naming:?} {kind}: {value:#}");
+        if code == 0 {
+            let report = value["report"].as_str().unwrap();
+            assert!(!report.contains(&planted.withheld_observation), "{report}");
+            assert!(report.contains("Notes/aside.md"), "{report}");
+        }
+    }
+}
+
+/// Authored text that names a withheld record refuses the kinds that guard
+/// every file, and the refusal names the record whose text it is. The other
+/// kinds show the text as recorded (bn-1baz): people name records by ID in
+/// statements and reasons, and a refusal would take the whole report away.
+#[test]
+fn a_statement_naming_a_withheld_record_refuses_only_the_kinds_that_guard_text() {
+    let planted = planted_naming(Naming::Statement);
+    let id = planted.withheld_observation.as_str();
+    let mut named = 0;
+    for name in case_kinds() {
+        match export(&planted, name, Audience::Internal, false, None) {
+            Ok(exported) => {
+                assert!(!contract(name).guards_text, "{name}: written");
+                named += usize::from(!files_naming(&exported, id).is_empty());
+            }
+            Err(refusal) => {
+                assert!(contract(name).guards_text, "{name}: {refusal:#}");
+                let held_by = refusal["error"]["actual"]["held_by"].as_str().unwrap();
+                assert!(held_by.starts_with("concl-"), "{refusal:#}");
+            }
+        }
+    }
+    assert!(named > 0, "no kind shows the statement");
 }

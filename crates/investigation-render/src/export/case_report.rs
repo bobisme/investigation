@@ -42,7 +42,7 @@
 //! withdrawn inputs are annotated where they are cited.
 
 use super::{
-    ExportInput, ExportRenderer, human_files,
+    ExportInput, ExportRenderer, GuardScope, human_files,
     report_blocks::{Appendix, Report},
 };
 use crate::{Phase, PlanBuilder, PlanPath, RenderError};
@@ -154,7 +154,9 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// v28 (bn-2war): a copied human file reads "`export` copies it" in the body and
 /// "`export` of this report puts the captured copy at `human/sha256/<hex>`" in
 /// the appendix, since `report` prints this file and writes no copy.
-pub const VERSION: &str = "inv.export.case-report.v28";
+/// v29 (bn-1baz): why a human file's bytes are not copied in a remapped export
+/// says that they may hold an identifier, not that they do.
+pub const VERSION: &str = "inv.export.case-report.v29";
 
 /// The report's file name.
 pub const FILE: &str = "case-report.md";
@@ -164,6 +166,11 @@ pub struct CaseReport;
 impl ExportRenderer for CaseReport {
     fn version(&self) -> &'static str {
         VERSION
+    }
+
+    /// Its text is authored and may name any record; its copies may not.
+    fn guard(&self) -> GuardScope {
+        GuardScope::Copies
     }
 
     fn plan(&self, input: &ExportInput<'_>, files: &mut PlanBuilder) -> Result<(), RenderError> {
