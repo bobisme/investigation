@@ -39,7 +39,7 @@ Register every family and twin in [family-registry.json](family-registry.json). 
 
 An `expected.json` should state outcome properties rather than prescribe a single narrative or generated identifier. At minimum it names the questions/hypotheses/options in scope, source properties and selectors that matter, expected limitation/counterevidence visibility, acceptable bounded outcomes, and prohibited promotions. For a choice fixture, encode constraints and evidence-cell status so every choice consistent with the declared preferences can pass; do not bake in a universal winner.
 
-Validate fixtures mechanically against the implemented schemas and replay them through public CLI/MCP paths as those interfaces become available. Until then, label examples as schematic rather than accepted input. Fixture correctness is not established solely by a successful command or by fixture-specific recognition in application code.
+Validate fixtures mechanically against the implemented schemas and replay them through the public CLI as its commands become available. Until then, label examples as schematic rather than accepted input. Fixture correctness is not established solely by a successful command or by fixture-specific recognition in application code.
 
 ## Initial Scenario A and C source shapes
 
@@ -79,7 +79,7 @@ The test requires the compact brief to be at most a fifth of the full traversal 
 - `drill-3-explanatory.json` and `drill-3-evaluative.json` start from the checked-in Scenario A and C workspaces in `scenarios/`. They add a variant (an unassessed clock-alignment assumption under the validated root cause, or a queue choice that ignores the unknown recovery guarantee), pin the audit's check IDs (in Scenario C also the recovery-time criterion, whose cells cite the revision before its threshold changed) and record a scripted blindspot Review with a Question and an Assumption. No Conclusion or Decision changes.
 - `drill-4-explanatory.json` and `drill-4-evaluative.json` build small cases whose audit is clean. A scripted fresh reviewer then adds a rival Hypothesis or Option and a material Objection through a blindspot review. `next` and `frontier` show the rival, the subject reads as disputed, and the clean audit replays byte for byte at its own snapshot.
 
-The responses are scripted transactions, not model runs. MCP parity (W13.05) and W14 can replay the same files.
+The responses are scripted transactions, not model runs. W14 can replay the same files.
 
 ## Trial tasks 5 to 7
 

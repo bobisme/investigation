@@ -183,6 +183,4 @@ introduces it. Update the allowed crate edges and reviewed deny-list alongside
 any boundary change.
 
 Keep crash-injection property tests in the normal suite when W02.15 lands.
-The LazyFS job for W02.16 is `.github/workflows/lazyfs.yml`. Include the MCP
-tools-list size check with the transport tests in W13.02; `crates/investigation-mcp`
-holds only a README until then.
+The LazyFS job for W02.16 is `.github/workflows/lazyfs.yml`.

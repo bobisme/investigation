@@ -61,7 +61,7 @@ def main():
     packages = {package["id"]: package for package in metadata["packages"]}
     members = {packages[member]["name"] for member in metadata["workspace_members"]}
     producers = sorted(name for name in members if name not in SHIPPED
-                       and name not in {"investigation-bench", "investigation-mcp"})
+                       and name != "investigation-bench")
     graph = {node["id"]: [dep["pkg"] for dep in node["deps"]
                           if any(kind["kind"] != "dev" for kind in dep["dep_kinds"])]
              for node in metadata["resolve"]["nodes"]}

@@ -38,10 +38,8 @@ fn the_library_never_spawns_processes_or_loads_code() {
 #[test]
 fn the_manifest_names_no_frontend_crate() {
     let manifest = fs::read_to_string(Path::new(CRATE).join("Cargo.toml")).unwrap();
-    for frontend in ["investigation-cli", "investigation-mcp"] {
-        assert!(
-            !manifest.contains(frontend),
-            "Cargo.toml depends on {frontend}"
-        );
-    }
+    assert!(
+        !manifest.contains("investigation-cli"),
+        "Cargo.toml depends on the CLI"
+    );
 }

@@ -29,13 +29,9 @@ ALLOWED = {
     "investigation-bench": {"investigation-core", "investigation-store"},
     # Example producer: public recording API only. Test setup also uses the store.
     "example-rust-producer": {"investigation-recording", "investigation-store"},
-    "investigation-mcp": {
-        "investigation-core", "investigation-store", "investigation-recording", "investigation-render",
-        "investigation-cli",
-    },
 }
 # Library crates that native producers link must not pull in a frontend, even transitively.
-FRONTENDS = {"investigation-cli", "investigation-mcp"}
+FRONTENDS = {"investigation-cli"}
 LIBRARIES = {"investigation-core", "investigation-store", "investigation-recording", "investigation-view"}
 ROOT = Path(__file__).resolve().parent.parent
 

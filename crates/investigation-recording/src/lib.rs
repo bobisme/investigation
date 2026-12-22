@@ -37,7 +37,7 @@
 //!   runs. Calls take plain data; the recorder calls back into nothing.
 //! - Promote a producer's result to a finding. Assertions stay attributed
 //!   producer claims until an attributed Assessment or Conclusion uses them.
-//! - Depend on a frontend (CLI, MCP server, web viewer) or on any producer.
+//! - Depend on a frontend (CLI, web viewer) or on any producer.
 //!
 //! # One implementation
 //!
