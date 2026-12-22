@@ -415,6 +415,12 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
             plan.omissions().len()
         );
     }
+    if let Some(warning) = replaced_warning(plan.replaced().len()) {
+        let _ = write!(
+            text,
+            "\n{warning} They are listed in --format json output only."
+        );
+    }
     if !plan.caveated().is_empty() {
         let _ = write!(
             text,
@@ -428,6 +434,18 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         display_argv(&next_argv)
     );
     Ok(Output::success("exported", value, text))
+}
+
+/// What the publisher alone is told when the text named `count` withheld
+/// records and the fixed words replaced their IDs (bn-2d24).
+pub(crate) fn replaced_warning(count: usize) -> Option<String> {
+    (count > 0).then(|| {
+        format!(
+            "warning: the text names {count} record(s) withheld from this audience; each such ID \
+             reads \"{}\".",
+            export::NOT_SHOWN
+        )
+    })
 }
 
 /// The status of a report kind's main file, as plain text: its "Final." or
@@ -749,8 +767,9 @@ fn exclusions_json(plan: &ExportPlan) -> Value {
     let exclusions = plan.exclusions();
     let omissions = plan.omissions();
     let caveated = plan.caveated();
+    let replaced = plan.replaced();
     json!({
-        "note": "For the publisher only: these records were withheld by the audience policy and are not named in the export; the omissions are content the kind left out beyond those records (what, why, the record it belongs to and which part), which the export does not name or count either; the caveated records are shown with the policy's fixed caveats.",
+        "note": "For the publisher only: these records were withheld by the audience policy and are not named in the export; the omissions are content the kind left out beyond those records (what, why, the record it belongs to and which part), which the export does not name or count either; the caveated records are shown with the policy's fixed caveats; the replaced IDs are withheld records that shown text names (held_by), where the export prints fixed words instead of the ID.",
         "policy": export::POLICY_VERSION,
         "exclusion_count": exclusions.len(),
         "exclusions": exclusions.iter().take(MAX_LISTED).collect::<Vec<_>>(),
@@ -758,6 +777,8 @@ fn exclusions_json(plan: &ExportPlan) -> Value {
         "omissions": omissions.iter().take(MAX_LISTED).collect::<Vec<_>>(),
         "caveated_count": caveated.len(),
         "caveated": caveated.iter().take(MAX_LISTED).collect::<Vec<_>>(),
+        "replaced_count": replaced.len(),
+        "replaced": replaced.iter().take(MAX_LISTED).collect::<Vec<_>>(),
         "lists_capped_at": MAX_LISTED,
     })
 }

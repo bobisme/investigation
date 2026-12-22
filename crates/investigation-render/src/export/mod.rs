@@ -65,7 +65,9 @@
 //!
 //! - A planned file that names a record withheld from the audience refuses
 //!   the export (the `withheld` module): every file of a kind, or its copies
-//!   of retained bytes alone when [`ExportRenderer::guard`] says so.
+//!   of retained bytes alone when [`ExportRenderer::guard`] says so. In the
+//!   kind's other files the fixed words [`NOT_SHOWN`] replace the ID, and
+//!   only the publisher learns of it ([`ExportPlan::replaced`]).
 //!
 //! Adding a kind: write a unit type implementing [`ExportRenderer`] in a new
 //! module here (pure: the planner purity test lists it), set it as the
@@ -167,7 +169,7 @@ pub use report_blocks::without_appendix;
 pub use retained::{DigestMismatch, Retained};
 pub use snapshot::{ExportSnapshot, Pin};
 pub use status::{ReportState, ReportStatus, StatusSlot};
-pub use withheld::GuardScope;
+pub use withheld::{GuardScope, NOT_SHOWN, Replaced, replace_withheld};
 pub use write::{Written, write_export};
 
 /// Version of the shared pipeline: snapshot pinning, manifest and
@@ -246,7 +248,8 @@ pub trait ExportRenderer: Sync {
     }
 
     /// Which of the planned files may not name a withheld record. A kind
-    /// that does not choose is refused for any file that names one.
+    /// that does not choose is refused for any file that names one; in the
+    /// files a kind leaves unguarded, [`NOT_SHOWN`] replaces the ID.
     fn guard(&self) -> GuardScope {
         GuardScope::EveryFile
     }
@@ -425,16 +428,48 @@ impl ExportInput<'_> {
     /// The source is named only when it is included, and the span only when
     /// the cited Artifact is. A remapped export rewrites the IDs it holds
     /// with every other ID.
+    ///
+    /// A quote that names a withheld record is left out; [`Self::passages`]
+    /// says which.
     pub fn citations(&self, observation: &Record) -> Vec<crate::citation::Citation> {
+        self.passages(observation)
+            .into_iter()
+            .map(|(citation, _)| citation)
+            .collect()
+    }
+
+    /// [`Self::citations`], each with whether its quote is left out because
+    /// it names a withheld record (bn-2d24). A quote is never reworded: it
+    /// would no longer be what the source says. A kind that would show the
+    /// quote says that the excerpt is withheld, and reports an
+    /// [`Omitted::Quote`].
+    pub fn passages(&self, observation: &Record) -> Vec<(crate::citation::Citation, bool)> {
         let Ok(evidence) = self.evidence.resolve(observation.reference()) else {
             return Vec::new();
         };
-        let mut citations = evidence.passages;
-        for citation in &mut citations {
-            // Reports print no command; `source read` is not an export's to offer.
-            citation.read_id = None;
-        }
-        citations
+        evidence
+            .passages
+            .into_iter()
+            .map(|mut citation| {
+                // Reports print no command; `source read` is not an export's to offer.
+                citation.read_id = None;
+                let withheld = citation
+                    .quote
+                    .take_if(|quote| self.names_withheld(quote.as_bytes()).is_some())
+                    .is_some();
+                (citation, withheld)
+            })
+            .collect()
+    }
+
+    /// Whether remapping identifiers will rewrite part of `quote`, so that
+    /// it no longer reads as the source does. A kind says so beside it. Not
+    /// asked for `restricted`, whose output bn-2d24 leaves as it was; the
+    /// audience decides, not what was withheld, which the words would tell.
+    pub fn remap_alters(&self, quote: &str) -> bool {
+        self.audience != Audience::Restricted
+            && self.remapped()
+            && identifiers::remap_alters(self.case, quote.as_bytes())
     }
 
     /// The fixed caveats to show beside an included record wherever its
@@ -457,10 +492,15 @@ impl ExportInput<'_> {
         if self.inclusion.withholds_nothing() {
             return None;
         }
-        let case = self.case.case_id();
         withheld::ids_in(text)
             .into_iter()
-            .find(|id| *id != case && self.inclusion.withholds(*id))
+            .find(|id| self.withheld(*id))
+    }
+
+    /// Whether `id` is a record withheld from this audience, other than the
+    /// case itself.
+    fn withheld(&self, id: Id) -> bool {
+        id != self.case.case_id() && self.inclusion.withholds(id)
     }
 
     /// Report that the file planned at `path` is a byte-for-byte copy of
@@ -619,6 +659,7 @@ pub struct ExportPlan {
     exclusions: Vec<Exclusion>,
     omissions: Vec<Omission>,
     caveated: Vec<Caveated>,
+    replaced: Vec<Replaced>,
     identifiers: Identifiers,
     status: Option<ReportStatus>,
 }
@@ -664,6 +705,12 @@ impl ExportPlan {
     /// Records shown with caveats, in ID order. Private to the publisher.
     pub fn caveated(&self) -> &[Caveated] {
         &self.caveated
+    }
+
+    /// Withheld records whose IDs the kind's text held and [`NOT_SHOWN`]
+    /// replaced, in ID order. Private to the publisher.
+    pub fn replaced(&self) -> &[Replaced] {
+        &self.replaced
     }
 
     /// Nothing withheld and nothing left out: the manifest reads
@@ -927,6 +974,7 @@ fn plan_case(
         files = without_copies(&files, &verbatim)?;
     }
     withheld::guard(&input, &files, renderer.guard())?;
+    let (files, mut replaced) = withheld::reword(&input, files)?;
     let files = remapper.plan(
         files,
         &verified_chain(snapshot),
@@ -945,7 +993,13 @@ fn plan_case(
     let parts = remap_parts(&mut remapper, sources, supersession)?;
     let status = status
         .take()
-        .map(|status| status.try_map(|line| remapper.line(line)))
+        .map(|status| {
+            status.try_map(|line| {
+                let (line, ids) = replace_withheld(line, |id| input.withheld(id));
+                replaced.extend(ids);
+                remapper.line(&line)
+            })
+        })
         .transpose()?;
     let snapshot = remapper.exported_snapshot().clone();
     let mut plan = finish_plan_identified(
@@ -969,6 +1023,7 @@ fn plan_case(
         remapper.finish(),
     );
     plan.status = status;
+    plan.replaced = withheld::account(&input, &replaced);
     Ok(plan)
 }
 
@@ -1180,6 +1235,7 @@ fn finish_plan_identified(
         exclusions,
         omissions,
         caveated,
+        replaced: Vec::new(),
         identifiers,
         status: None,
     }

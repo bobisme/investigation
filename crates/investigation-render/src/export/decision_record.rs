@@ -108,7 +108,9 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError, records::refs};
 /// the appendix, since `report` prints this file and writes no copy.
 /// v22 (bn-1baz): why a human file's bytes are not copied in a remapped export
 /// says that they may hold an identifier, not that they do.
-pub const VERSION: &str = "inv.export.decision-record.v22";
+/// v23 (bn-2d24): withheld IDs in authored text and in quotes, and remapped
+/// quotes, as `case-report.v30`.
+pub const VERSION: &str = "inv.export.decision-record.v23";
 
 /// The record's file name.
 pub const FILE: &str = "decision-record.md";

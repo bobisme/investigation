@@ -49,7 +49,9 @@
 //! **Naming a withheld record** (bn-1baz). The matrix fixtures hold no text
 //! that names a withheld record, since the web export refuses such a case.
 //! `evidence_naming_a_withheld_record_refuses_every_kind_that_would_copy_it`
-//! plants one per channel and holds every kind in the registry to it.
+//! plants one per channel and holds every kind in the registry to it, and
+//! `authored_text_naming_a_withheld_record_shows_fixed_words_in_every_kind`
+//! does the same for authored text and quotes (bn-2d24).
 //!
 //! The workspace archive is the full-recovery product with its own scope: it
 //! is made only for `restricted`, refuses `--remap-ids`, and is checked for
@@ -70,7 +72,8 @@ use investigation_core::{
 use investigation_render::{
     Audience,
     export::{
-        Caveat, ExportSnapshot, IdentifierMode, KINDS, Pin, RecordTimes, Scope, kind, plan_export,
+        Caveat, ExportSnapshot, IdentifierMode, KINDS, NOT_SHOWN, Pin, RecordTimes, Scope, kind,
+        plan_export,
     },
 };
 use investigation_store::{Store, Workspace, journal::hash_bytes};
@@ -207,9 +210,9 @@ struct Contract {
     kind: &'static str,
     audiences: Audiences,
     shows: &'static [Channel],
-    /// Whether no file at all may name a withheld record (bn-1baz). When
-    /// false, only copied evidence and human-file paths may not: the kind
-    /// shows authored text as recorded, IDs included.
+    /// Whether a file that names a withheld record refuses the export
+    /// whatever it is (bn-1baz). When false, only copied evidence and
+    /// human-file paths do: elsewhere fixed words replace the ID (bn-2d24).
     guards_text: bool,
 }
 
@@ -2901,18 +2904,19 @@ fn report_is_refused_only_over_what_it_prints() {
 
 /// Authored text that names a withheld record refuses the kinds that guard
 /// every file, and the refusal names the record whose text it is. The other
-/// kinds show the text as recorded (bn-1baz): people name records by ID in
-/// statements and reasons, and a refusal would take the whole report away.
+/// kinds replace the ID (bn-2d24): people name records by ID in statements
+/// and reasons, and a refusal would take the whole report away.
 #[test]
 fn a_statement_naming_a_withheld_record_refuses_only_the_kinds_that_guard_text() {
     let planted = planted_naming(Naming::Statement);
     let id = planted.withheld_observation.as_str();
-    let mut named = 0;
+    let mut replaced = 0;
     for name in case_kinds() {
         match export(&planted, name, Audience::Internal, false, None) {
             Ok(exported) => {
                 assert!(!contract(name).guards_text, "{name}: written");
-                named += usize::from(!files_naming(&exported, id).is_empty());
+                assert_eq!(files_naming(&exported, id), [""; 0], "{name}");
+                replaced += usize::from(!exported.find(NOT_SHOWN).is_empty());
             }
             Err(refusal) => {
                 assert!(contract(name).guards_text, "{name}: {refusal:#}");
@@ -2921,5 +2925,436 @@ fn a_statement_naming_a_withheld_record_refuses_only_the_kinds_that_guard_text()
             }
         }
     }
-    assert!(named > 0, "no kind shows the statement");
+    assert!(replaced > 0, "no kind shows the statement");
+}
+
+/// Starts each authored text of [`planted_mentions`] that names a withheld
+/// record right after it: `ZMENTIONlesson obs-…`.
+const MENTION: &str = "ZMENTION";
+/// Said under a quote whose IDs a remapped export rewrites.
+const REMAPPED_QUOTE: &str = "The IDs in this quote are remapped for this export";
+
+/// The hostile fixture with one public record per authored-text channel, each
+/// naming the restricted observation after its [`MENTION`] token.
+struct Mentions {
+    planted: Planted,
+    /// A shown observation whose quote names the withheld one.
+    quoting: String,
+    /// An internal observation the statement names: shown to `internal`,
+    /// withheld from `public`.
+    internal: String,
+    /// A public record the statement and the other quote name.
+    shown: String,
+    /// The withheld ID with two more characters: no record's ID.
+    longer: String,
+}
+
+/// `label_id` writes the withheld ID as the run's label has it.
+fn planted_mentions(label_id: fn(&str) -> String) -> Mentions {
+    let planted = planted("hostile");
+    let wrap = |token: &str| token.to_owned();
+    let mut layer = Layer {
+        workspace: &planted.workspace,
+        inputs: planted.root.join("inputs"),
+        below_root: "",
+        case: planted.case.clone(),
+        wrap: &wrap,
+        keys: 100_000,
+        revisions: std::cell::RefCell::default(),
+    };
+    let l = &mut layer;
+    let id = planted.withheld_observation.as_str();
+    let mention = |channel: &str| format!("{MENTION}{channel} {id} there");
+    let longer = format!("{id}zz");
+    assert!(l.state().0.current(longer.parse().unwrap()).is_none());
+    let internal = l.observation("An internal reading.".to_owned());
+
+    let question = l.create(
+        "question.create",
+        json!({"wording": mention("wording"), "importance": "normal"}),
+    );
+    l.clear(&question);
+    let option = l.option(&question, mention("option"));
+    let option_ref = l.current(&option);
+    l.submit(
+        ACTOR,
+        "option.disposition",
+        json!({"option_ref": option_ref, "lifecycle": "eligible",
+            "reason": mention("reason"), "criterion_ref": null}),
+    );
+    l.clear(&option);
+    let decision = l.decision(&question, &option);
+    l.clear(&decision);
+
+    // A run recorded by hand, whose label puts the ID at the start of a line:
+    // JSON writes `\nobs-…`.
+    let run = l.create(
+        "run.record",
+        json!({"intent": {"kind": "exploration",
+                "intent": format!("{MENTION}label\n{}", label_id(id))},
+            "producer": "agent:producer", "artifact_refs": [], "execution_status": "completed",
+            "evidence_completeness": "complete", "evidence_kind": "observational",
+            "variables_changed": []}),
+    );
+    l.clear(&run);
+
+    // A public source whose title and second line name the withheld record,
+    // and whose third names a shown one.
+    let file = l.input(
+        "mentions.txt",
+        format!("first line\n{MENTION}quote {id} there\nmoved beside {question}\n").as_bytes(),
+    );
+    let key = l.key("mentions");
+    let receipt = l.ingest(&json!({
+        "schema_version": "inv.ingest.v1", "command_id": key, "actor": ACTOR,
+        "case_id": planted.case,
+        "source": {"title": mention("source"), "identity": mention("source"),
+            "format": "text/plain"},
+        "paths": [file], "classification": "public", "extract_text": true
+    }));
+    let item = &receipt["items"][0];
+    let artifact = item["artifact_id"].as_str().unwrap().to_owned();
+    let digest = item["digest"].clone();
+    let artifact_ref = l.current(&artifact);
+    let quote = |l: &mut Layer<'_>, line: u64, exact: String, statement: &str| {
+        let observation = l.create(
+            "observation.add",
+            json!({
+                "value": {"kind": "text", "statement": statement},
+                "basis": {"kind": "source", "artifact_ref": artifact_ref,
+                    "selector": {"schema_version": "inv.selector.v1", "artifact_digest": digest,
+                        "selector": {"type": "text_lines", "start_line": line, "end_line": line,
+                            "encoding": "utf-8", "parser_version": "inv.text.utf8.v1"}},
+                    "text_quote": {"exact": exact}},
+                "extraction_method": null, "validity": "valid", "quality": [],
+                "limitations": [], "evidence_kind": "observational", "variables_changed": [],
+                "observed_at": null
+            }),
+        );
+        l.clear(&observation);
+        observation
+    };
+    let quoting = quote(
+        l,
+        2,
+        format!("{MENTION}quote {id} there"),
+        "The second line.",
+    );
+    let moved = quote(l, 3, format!("moved beside {question}"), "The third line.");
+    let statement = format!(
+        "{} beside {question} and {longer}, not {internal}.",
+        mention("statement")
+    );
+    let conclusion = l.conclusion(statement, &[&quoting, &moved]);
+    l.clear(&conclusion);
+
+    let (_, snapshot) = l.state();
+    let case_ref = l.current(&planted.case);
+    let lesson = l.create(
+        "retrospective.record",
+        json!({
+            "case_ref": case_ref, "snapshot": snapshot,
+            "methods_attempted": [{"name": "Read the log", "inquiry_ref": null}],
+            "effective_steps": [{"description": mention("step"), "support_refs": [run]}],
+            "invalid_or_misleading_steps": [],
+            "none_observed_reason": "None was observed.",
+            "costs_or_constraints": "None.", "residual_unknowns": [],
+            "lessons": [{"guidance": mention("lesson"), "applies_when": "Always.",
+                "support_refs": [run], "transfer_limits": "None."}],
+        }),
+    );
+    l.clear(&lesson);
+    let command = json!({
+        "schema_version": "inv.command.v1", "command_id": "mention-title",
+        "case_id": planted.case, "actor": ACTOR, "preconditions": [case_ref],
+        "operations": [{"op": "case.amend", "payload": {"title": mention("title"),
+            "reason": "Named for the leak suite."}}]
+    });
+    let receipt = ok(
+        l.workspace,
+        &["record", "--input", "-"],
+        Some(command.to_string().as_bytes()),
+    );
+    l.note(&receipt);
+    l.clear(&planted.case);
+    drop(layer);
+    Mentions {
+        planted,
+        quoting,
+        internal,
+        shown: question,
+        longer,
+    }
+}
+
+/// The [`MENTION`] channels `text` shows. After each, the fixed words stand
+/// where the ID was, and nothing in `text` names a record in `withheld`.
+fn mentions_shown(label: &str, text: &str, withheld: &[&str]) -> BTreeSet<String> {
+    // A JSON escape is no part of the word after it.
+    let text = text.replace("\\n", " ").to_ascii_lowercase();
+    for (start, end) in id_ranges(&text) {
+        let id = &text[start..end];
+        assert!(!withheld.contains(&id), "{label}: names withheld {id}");
+    }
+    let mut shown = BTreeSet::new();
+    for (at, token) in text.match_indices(&MENTION.to_ascii_lowercase()) {
+        let rest = &text[at + token.len()..];
+        let channel: String = rest.chars().take_while(char::is_ascii_lowercase).collect();
+        let after = rest[channel.len()..].trim_start();
+        assert!(
+            after.starts_with(NOT_SHOWN),
+            "{label}: {channel}: {}",
+            after.chars().take(80).collect::<String>()
+        );
+        shown.insert(channel);
+    }
+    shown
+}
+
+/// bn-2d24: a title, statement, lesson, source title, run label or reason
+/// that names a withheld record printed its ID, or an opaque stand-in when
+/// remapped. Every kind in the registry now prints the same fixed words in
+/// both, leaves a quote that names one out and says so, and tells the
+/// publisher alone; or, when it guards its text, refuses as before.
+#[test]
+fn authored_text_naming_a_withheld_record_shows_fixed_words_in_every_kind() {
+    let mentions = planted_mentions(str::to_uppercase);
+    let planted = &mentions.planted;
+    let id = planted.withheld_observation.as_str();
+    for name in case_kinds() {
+        // What the kind shows at all, from the copy that withholds nothing.
+        let whole = export(planted, name, Audience::Restricted, false, None).unwrap();
+        assert!(whole.find(NOT_SHOWN).is_empty(), "{name}");
+        assert_eq!(whole.receipt["publisher_receipt"]["replaced_count"], 0);
+        assert!(!whole.find(id).is_empty(), "{name}: shows no mention");
+        for (audience, remap) in LOWER {
+            let label = format!("{name} {} remap={remap}", audience.as_str());
+            let exported = match export(planted, name, audience, remap, None) {
+                Ok(exported) => exported,
+                Err(refusal) => {
+                    assert!(contract(name).guards_text, "{label}: {refusal:#}");
+                    assert_eq!(refusal["error"]["actual"]["names_withheld"], id, "{label}");
+                    continue;
+                }
+            };
+            assert!(!contract(name).guards_text, "{label}: written");
+            let mut withheld = vec![id];
+            if audience == Audience::Public {
+                withheld.push(&mentions.internal);
+            }
+            let mut shown = BTreeSet::new();
+            for (path, text) in &exported.restored {
+                shown.extend(mentions_shown(&format!("{label}: {path}"), text, &withheld));
+            }
+            // Every channel the whole copy shows, but the quote.
+            let expected: BTreeSet<String> = whole
+                .restored
+                .values()
+                .flat_map(|text| {
+                    let text = text.to_ascii_lowercase();
+                    text.match_indices(&MENTION.to_ascii_lowercase())
+                        .map(|(at, token)| {
+                            text[at + token.len()..]
+                                .chars()
+                                .take_while(char::is_ascii_lowercase)
+                                .collect()
+                        })
+                        .collect::<Vec<String>>()
+                })
+                .filter(|channel| channel != "quote")
+                .collect();
+            assert_eq!(shown, expected, "{label}");
+
+            let receipt = &exported.receipt["publisher_receipt"];
+            let replaced = receipt["replaced"].as_array().unwrap();
+            let entry = replaced
+                .iter()
+                .find(|entry| entry["id"] == id)
+                .unwrap_or_else(|| panic!("{label}: {receipt:#}"));
+            assert!(!entry["held_by"].as_array().unwrap().is_empty(), "{label}");
+
+            // A quote is whole or absent, never reworded.
+            let quoted = !whole.find(&format!("{MENTION}quote")).is_empty();
+            assert!(exported.find(&format!("{MENTION}quote")).is_empty());
+            assert_eq!(
+                !exported.find("excerpt withheld").is_empty(),
+                quoted,
+                "{label}"
+            );
+            let omitted = receipt["omissions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|entry| {
+                    entry["content"] == "quote" && entry["record"] == mentions.quoting.as_str()
+                });
+            assert_eq!(omitted, quoted, "{label}");
+            // One that names a shown record is exact, or says it was remapped.
+            assert_eq!(
+                !exported.find(REMAPPED_QUOTE).is_empty(),
+                quoted && exported.remapped(),
+                "{label}"
+            );
+            if quoted && !exported.remapped() {
+                assert!(!exported.find("line 3, quote verified").is_empty());
+                let exact = format!("moved beside {}", mentions.shown);
+                assert!(!exported.find(&exact).is_empty(), "{label}");
+            }
+
+            // Only a withheld record's whole ID is replaced.
+            if shown.contains("statement") && !exported.remapped() {
+                for kept in [&mentions.shown, &mentions.longer, &mentions.internal] {
+                    assert!(!exported.find(kept).is_empty(), "{label}: {kept}");
+                }
+            }
+        }
+    }
+}
+
+/// `restricted` withholds nothing, so bn-2d24 adds no words to it, remapped or
+/// not. The label is in lower case here: a remap refuses an ID in upper case.
+#[test]
+fn a_restricted_export_gains_no_words_about_withheld_ids_or_remapped_quotes() {
+    let mentions = planted_mentions(str::to_owned);
+    let mut quoted = 0;
+    for name in case_kinds() {
+        for remap in [false, true] {
+            let exported =
+                export(&mentions.planted, name, Audience::Restricted, remap, None).unwrap();
+            quoted += usize::from(!exported.find("line 3, quote verified").is_empty());
+            for words in [NOT_SHOWN, REMAPPED_QUOTE, "excerpt withheld"] {
+                assert!(
+                    exported.find(words).is_empty(),
+                    "{name} remap={remap}: {words}"
+                );
+            }
+        }
+    }
+    assert!(quoted > 1, "no kind shows the quote");
+}
+
+/// `report` prints what `export` writes, and `report draft` follows the same
+/// rule: the fixed words, no quote that names a withheld record, and a
+/// warning to the person who runs it, outside the text.
+#[test]
+fn reports_and_drafts_naming_a_withheld_record_show_fixed_words_and_warn() {
+    let mentions = planted_mentions(str::to_uppercase);
+    let planted = &mentions.planted;
+    let id = planted.withheld_observation.as_str();
+    for audience in ["public", "internal"] {
+        let mut withheld = vec![id];
+        if audience == "public" {
+            withheld.push(&mentions.internal);
+        }
+        for command in [
+            &["report", "--kind", "case"][..],
+            &["report", "--kind", "analysis"],
+            &["report", "--kind", "decision"],
+            &["report", "draft"],
+            &["report", "draft", "--starter"],
+        ] {
+            let label = format!("{command:?} {audience}");
+            let mut args = vec!["--case", planted.case.as_str()];
+            args.extend(command);
+            args.extend(["--audience", audience]);
+            let value = ok(&planted.workspace, &args, None);
+            let draft = command.contains(&"draft");
+            let text = value[if draft { "draft" } else { "report" }]
+                .as_str()
+                .unwrap();
+            let shown = mentions_shown(&label, text, &withheld);
+            assert!(shown.contains("title"), "{label}: {shown:?}");
+            assert!(!shown.contains("quote"), "{label}");
+            assert!(value.to_string().contains(id), "{label}: {value:#}");
+            assert!(!value["replaced"].as_array().unwrap().is_empty(), "{label}");
+            if draft {
+                assert!(shown.contains("statement"), "{label}: {shown:?}");
+                // The other quote goes too: its file is named by the title.
+                let left_out = value["quotes_left_out"].as_array().unwrap();
+                assert!(left_out.contains(&json!(mentions.quoting)), "{label}");
+                assert!(!text.contains("moved beside"), "{label}");
+            }
+            assert!(!text.contains("warning:"), "{label}");
+
+            let output = Command::new(env!("CARGO_BIN_EXE_investigation"))
+                .current_dir(&planted.workspace)
+                .env_clear()
+                .args(&args)
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{label}");
+            let stderr = String::from_utf8(output.stderr).unwrap();
+            assert!(
+                stderr.contains("withheld from this audience") && stderr.contains(NOT_SHOWN),
+                "{label}: {stderr}"
+            );
+            let stdout = String::from_utf8(output.stdout).unwrap();
+            mentions_shown(&label, &stdout, &withheld);
+            assert!(!stdout.contains("warning:"), "{label}");
+        }
+    }
+}
+
+/// A run whose original envelope may not be copied gets one rebuilt from what
+/// is shown. Reworded, it would re-import other statements as the producer's,
+/// so a rebuilt envelope that names a withheld record is left out instead.
+#[test]
+fn a_rebuilt_envelope_naming_a_withheld_record_is_left_out() {
+    let planted = planted("hostile");
+    let id = planted.withheld_observation.as_str();
+    let inputs = planted.root.join("inputs");
+    // Two paths that differ in letter case alone cannot both be copied under
+    // their own names, so the envelope is rebuilt with the names they got.
+    for file in ["Output.json", "output.json"] {
+        fs::write(inputs.join(file), "{}\n").unwrap();
+    }
+    let envelope = json!({
+        "schema_version": "inv.producer-run.v1",
+        "producer": {"name": "example-benchmark", "instance": "rebuilt"},
+        "external_run_id": "rebuilt-run", "intent": {"label": format!("{MENTION}label {id}")},
+        "execution": {"state": "completed", "exit_code": 0}, "environment": {},
+        "artifacts": [
+            {"role": "output", "path": "Output.json", "classification": "internal"},
+            {"role": "output", "path": "output.json", "classification": "internal"}],
+        "assertions": [], "controls": [], "limitations": [], "classification": "internal"
+    });
+    let path = inputs.join("rebuilt.envelope.json");
+    fs::write(&path, envelope.to_string()).unwrap();
+    ok(
+        &planted.workspace,
+        &[
+            "--actor",
+            ACTOR,
+            "--case",
+            &planted.case,
+            "source",
+            "ingest",
+            "--input",
+            path.to_str().unwrap(),
+        ],
+        None,
+    );
+    let exported = export(&planted, "producer-bundle", Audience::Internal, false, None).unwrap();
+    let index: Value = serde_json::from_slice(&exported.files["producer-bundle.json"]).unwrap();
+    let run = index["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|run| run["external_run_id"] == "rebuilt-run")
+        .expect("the run is shown");
+    assert_eq!(
+        run["intent"],
+        format!("{MENTION}label {NOT_SHOWN}"),
+        "{run:#}"
+    );
+    assert!(run["reingest"].is_null(), "{run:#}");
+    assert_eq!(run["not_reingestible"], "envelope_invalid", "{run:#}");
+    assert_eq!(files_naming(&exported, id), [""; 0]);
+    assert!(
+        exported.receipt["publisher_receipt"]["omissions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|entry| entry["content"] == "envelope" && entry["reason"] == "rests_on_withheld")
+    );
 }

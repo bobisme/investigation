@@ -26,6 +26,7 @@ use investigation_view::{
 
 use super::plain::{capital, listed, sentence};
 use super::*;
+use crate::export::OmissionReason;
 
 /// A quote is shown whole up to this many lines (ADR 0028 item 6)...
 const QUOTE_LINES: usize = 12;
@@ -57,6 +58,9 @@ const EXCERPT: Fit = Fit {
 };
 /// A quoted line longer than this is cut.
 const LINE_CHARS: usize = 300;
+/// Said under a quote whose text a remapped export rewrites (bn-2d24).
+const REMAPPED_QUOTE: &str =
+    "The IDs in this quote are remapped for this export; the source holds others.";
 /// "What is known" lists this many observations; the appendix has the rest.
 const KNOWN_LISTED: usize = 8;
 
@@ -868,8 +872,17 @@ impl<'a> Report<'_, 'a> {
         }
         // Only resolved quotes can be emitted. Keep the original passage
         // index even if an earlier passage has no disclosable excerpt.
-        let citations = self.input.citations(record);
-        match (&body.basis, citations.iter().any(|c| c.quote.is_some())) {
+        // A quote that names a withheld record is left out whole (bn-2d24).
+        let citations = self.input.passages(record);
+        for (at, _) in citations.iter().enumerate().filter(|(_, (_, out))| *out) {
+            self.input.omit(
+                Omission::new(Omitted::Quote, OmissionReason::RestsOnWithheld)
+                    .of(record.header.id)
+                    .at(format!("passage {}", at + 1)),
+            );
+        }
+        let quoted = citations.iter().any(|(c, _)| c.quote.is_some());
+        match (&body.basis, quoted) {
             (ObservationBasis::Assertion { assertion, .. }, _) => {
                 let _ = writeln!(
                     self.out,
@@ -882,11 +895,13 @@ impl<'a> Report<'_, 'a> {
                     // Each passage by its own cite, then its own quote: a
                     // second range is never folded into the first.
                     let cites = self.cites_at(record);
-                    for (at, (citation, cite)) in citations.iter().zip(&cites).enumerate() {
+                    for (at, ((citation, out), cite)) in citations.iter().zip(&cites).enumerate() {
                         let prefix = if at == 0 { &line } else { "And" };
                         if let Some(exact) = &citation.quote {
                             let _ = writeln!(self.out, "{prefix} {cite}:");
                             self.quote(exact, citation.lines.map(|lines| lines.start), fit);
+                        } else if *out {
+                            let _ = writeln!(self.out, "{prefix} {cite}: excerpt withheld.");
                         } else {
                             let _ = writeln!(self.out, "{prefix} {cite}.");
                         }
@@ -901,7 +916,10 @@ impl<'a> Report<'_, 'a> {
             }
             (_, false) => {
                 let mut how = format!("{line} {}", self.cited_at(record));
-                if citations.iter().any(|c| c.bytes_state.is_some()) {
+                if citations
+                    .iter()
+                    .any(|(c, out)| *out || c.bytes_state.is_some())
+                {
                     how.push_str(": excerpt withheld.");
                 } else {
                     how.push('.');
@@ -971,7 +989,11 @@ impl<'a> Report<'_, 'a> {
     /// lines, see [`EXCERPT`]). A line over 300 characters is cut, and a
     /// sentence after the block says so.
     fn quote(&mut self, exact: &str, start: Option<u64>, fit: Fit) {
-        self.out.push_str(&quote_blocks(exact, start, fit));
+        let blocks = quote_blocks(exact, start, fit);
+        self.out.push_str(&blocks);
+        if self.input.remap_alters(&blocks) {
+            self.line(REMAPPED_QUOTE);
+        }
     }
 
     /// `Alternatives considered`: each rival the answer rules out, each it

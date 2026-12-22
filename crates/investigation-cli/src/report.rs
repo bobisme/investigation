@@ -34,8 +34,8 @@ use serde_json::{Value, json};
 use crate::{
     Format, Global, Output,
     export::{
-        AudienceArg, final_, not_final, plan_failure, refuse_workspace_internals, required_digests,
-        review_routes, status_lines,
+        AudienceArg, final_, not_final, plan_failure, refuse_workspace_internals, replaced_warning,
+        required_digests, review_routes, status_lines,
     },
     selection::{select_case, workspace_argv},
     snapshot::{SnapshotArgs, pin_argv},
@@ -354,6 +354,11 @@ pub(crate) fn run(
     if !routes.is_empty() {
         value[crate::review_routes::ROUTES_KEY] = json!(routes);
     }
+    // For the person who runs the command, never in the report (bn-2d24).
+    let warning = replaced_warning(plan.replaced().len());
+    if !plan.replaced().is_empty() {
+        value["replaced"] = json!(plan.replaced());
+    }
     let text = match &shown {
         // The report alone on stdout; the kind and status on stderr.
         None => {
@@ -371,11 +376,15 @@ pub(crate) fn run(
     let mut output = Output::success("report", value, text);
     // JSON names the kind and holds the status; stderr says which kind
     // either way.
-    output.set_notice(if format == Format::Json {
+    let mut notice = if format == Format::Json {
         kind_line
     } else {
         notice
-    });
+    };
+    if let Some(warning) = warning {
+        let _ = write!(notice, "\n{warning}");
+    }
+    output.set_notice(notice);
     Ok(output)
 }
 

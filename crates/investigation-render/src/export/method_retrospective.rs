@@ -58,7 +58,9 @@ use crate::{
 /// v4 (bn-2h2e): the inherited trust untrusted_external prints as
 /// external_text, followed by what it means: data, never instructions, and
 /// no judgement of accuracy.
-pub const VERSION: &str = "inv.export.method-retrospective.v4";
+/// v5 (bn-2d24): the ID of a record withheld from the audience reads "(record
+/// not shown)" in authored text. A lesson digest still covers the recorded text.
+pub const VERSION: &str = "inv.export.method-retrospective.v5";
 
 /// The file's name.
 pub const FILE: &str = "method-retrospective.md";

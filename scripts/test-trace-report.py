@@ -170,7 +170,7 @@ class Blinding(unittest.TestCase):
         cli += "\nBoth alternatives need further investigation.\n"
         cli += ("\n## Appendix: records and verification\n\n"
                 f"- Case `case-a12`, snapshot 2, head `sha256:{'1' * 64}`. Rendered as `case-report` "
-                "by `inv.export.case-report.v29` from this snapshot alone, with no model call.\n"
+                "by `inv.export.case-report.v30` from this snapshot alone, with no model call.\n"
                 "- Observation 1: `obs-a12` revision 2, recorded `active`.\n")
         notes = PERFECT.replace("# Report", "# Notes report").replace(
             "was closed (`sample.txt`", "was closed (support `review.md`, `HANDOFF.md`) (`sample.txt`")

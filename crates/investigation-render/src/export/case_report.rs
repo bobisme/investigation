@@ -156,7 +156,11 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// the appendix, since `report` prints this file and writes no copy.
 /// v29 (bn-1baz): why a human file's bytes are not copied in a remapped export
 /// says that they may hold an identifier, not that they do.
-pub const VERSION: &str = "inv.export.case-report.v29";
+/// v30 (bn-2d24): the ID of a record withheld from the audience reads "(record
+/// not shown)" in authored text; a quote that names one is left out and reads
+/// "excerpt withheld"; a remapped `public` or `internal` export says under a
+/// quote that the IDs in it are remapped.
+pub const VERSION: &str = "inv.export.case-report.v30";
 
 /// The report's file name.
 pub const FILE: &str = "case-report.md";

@@ -99,7 +99,9 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// a Draft; else "**Draft.** Closed as OUTCOME on DAY, but not final: …",
 /// naming the submitted report, then "Next step:". A case closed
 /// inconclusive, abandoned or superseded still reads Final.
-pub const VERSION: &str = "inv.export.analysis-report.v20";
+/// v21 (bn-2d24): withheld IDs in authored text and in quotes, and remapped
+/// quotes, as `case-report.v30`.
+pub const VERSION: &str = "inv.export.analysis-report.v21";
 
 /// The report's file name.
 pub const FILE: &str = "analysis-report.md";

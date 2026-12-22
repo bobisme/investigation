@@ -116,7 +116,9 @@ use crate::{
 /// with an ellipsis; prose escapes only the marks that can open
 /// markup where they stand, so parentheses and single marks stay bare.
 /// v11 (bn-2r83): an open objection that names what would settle it shows that under it.
-pub const VERSION: &str = "inv.export.handoff.v11";
+/// v12 (bn-2d24): the ID of a record withheld from the audience reads "(record
+/// not shown)" in authored text.
+pub const VERSION: &str = "inv.export.handoff.v12";
 
 /// The compact agent brief.
 pub const BRIEF_FILE: &str = "handoff-brief.md";

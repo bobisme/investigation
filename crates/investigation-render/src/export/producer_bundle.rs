@@ -105,7 +105,7 @@ use serde_json::{Value, json};
 
 use super::{
     ExportInput, ExportRenderer, GuardScope, Omission, OmissionReason, Omitted, dependent_rule,
-    identifiers::may_hold_identifier,
+    identifiers::may_hold_identifier, withheld::body_names,
 };
 use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 
@@ -119,7 +119,9 @@ pub const BUNDLE_FORMAT: &str = "inv.producer-bundle.v1";
 /// v1 was named by the format itself (`inv.producer-bundle.v1`).
 /// v2 (bn-397s): a remapped bundle copies the artifact bytes that hold no
 /// identifier.
-pub const RENDERER_VERSION: &str = "inv.export.producer-bundle.v2";
+/// v3 (bn-2d24): the ID of a withheld record in a run's text reads "(record
+/// not shown)", and a rebuilt envelope that would name one is left out.
+pub const RENDERER_VERSION: &str = "inv.export.producer-bundle.v3";
 /// The bundle index, beside the manifest.
 pub const INDEX_FILE: &str = "producer-bundle.json";
 /// The folder holding one folder per run.
@@ -1020,6 +1022,15 @@ fn finish_rebuilt(
         return Ok(());
     }
     let bytes = pretty(&decoded);
+    // Reworded, it would re-import other statements as the producer's, and
+    // the index names its digest, so it is left out whole (bn-2d24).
+    if body_names(shown.input, ENVELOPE_FILE, &bytes).is_some() {
+        run.not_reingestible = Some(NotReingestible::EnvelopeInvalid);
+        shown
+            .input
+            .omit(Omission::new(Omitted::Envelope, OmissionReason::RestsOnWithheld).of(run.run.id));
+        return Ok(());
+    }
     let digest = investigation_store::journal::hash_bytes(&bytes);
     let path = planned.add(ENVELOPE_FILE, &bytes)?;
     run.reingest = Some(Reingest {

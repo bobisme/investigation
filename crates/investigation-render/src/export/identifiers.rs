@@ -512,6 +512,14 @@ impl Verbatim {
     }
 }
 
+/// Whether remapping an export of `case` rewrites something in `bytes`: an
+/// ID, by the rule of [`Remapper::text`], or the pinned head hash.
+pub(super) fn remap_alters(case: &CaseSnapshot, bytes: &[u8]) -> bool {
+    id_tokens(bytes).any(|(_, _, id)| {
+        case.state().current(id).is_some() || id.hash().bytes().any(|b| b.is_ascii_digit())
+    }) || hex_runs(bytes, 64).contains(hex(&case.head().head_hash))
+}
+
 /// Whether `bytes` may hold an identifier a remap would rewrite: a run of
 /// 32 or more hex digits (a digest, a head hash) or an ID-shaped value
 /// (ADR 0026). Bytes that hold none are left unchanged by a remap.

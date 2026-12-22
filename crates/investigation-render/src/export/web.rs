@@ -100,7 +100,10 @@ pub const KIND: &str = "web";
 /// `case-report.v28`.
 /// v5 (bn-1baz): why a human file's bytes are not copied in a remapped export
 /// says that they may hold an identifier, not that they do.
-pub const VERSION: &str = "inv.export.web.v5";
+/// v6 (bn-2d24): the `case-report.md` it holds is `case-report.v30`, which says
+/// under a quote that the IDs in it are remapped. A file that names a withheld
+/// record still refuses this export.
+pub const VERSION: &str = "inv.export.web.v6";
 
 /// The first page.
 pub const INDEX_FILE: &str = "index.html";

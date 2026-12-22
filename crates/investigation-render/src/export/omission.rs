@@ -78,6 +78,9 @@ pub enum Omitted {
     SourceText,
     /// The written report a web export would show first.
     WrittenReport,
+    /// A quoted passage that names a withheld record (bn-2d24); the report
+    /// says that the excerpt is withheld.
+    Quote,
 }
 
 impl Omitted {
@@ -100,6 +103,7 @@ impl Omitted {
             Self::HumanFileBytes => "human_file_bytes",
             Self::SourceText => "source_text",
             Self::WrittenReport => "written_report",
+            Self::Quote => "quote",
         }
     }
 }

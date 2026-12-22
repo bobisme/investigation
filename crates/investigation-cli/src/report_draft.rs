@@ -25,6 +25,7 @@
 //! while keeping the writing slots and the notes needed to finish.
 
 use std::{
+    cell::RefCell,
     collections::{BTreeMap, BTreeSet},
     fmt::Write as _,
 };
@@ -40,7 +41,7 @@ use investigation_core::{
 use investigation_render::{
     Audience,
     export::{
-        ExportSnapshot, Pin,
+        ExportSnapshot, Pin, replace_withheld,
         web::chart::{Chart, Evidence},
     },
 };
@@ -50,7 +51,7 @@ use serde_json::json;
 
 use crate::{
     Global, Output,
-    export::AudienceArg,
+    export::{AudienceArg, replaced_warning},
     report_check::{
         Blocker, QUOTE_CHARS, QUOTE_LINES, RivalState, final_blockers, inactive, retained_text,
         rivals, source_lines, strict_policy, strings,
@@ -143,6 +144,21 @@ fn plain(text: &str) -> String {
         .join(" ")
         .replace('`', "'")
         .replace("<!--", "< !--")
+}
+
+/// The records this audience may not see, and the observations whose quote
+/// was left out because it names one (bn-2d24). An authored mention becomes
+/// fixed words, as in an export; a quote is never reworded, or it would no
+/// longer be what the source says.
+struct Withheld<'a> {
+    is: &'a dyn Fn(Id) -> bool,
+    quotes: RefCell<BTreeSet<Id>>,
+}
+
+impl Withheld<'_> {
+    fn named_in(&self, text: &str) -> bool {
+        !replace_withheld(text, self.is).1.is_empty()
+    }
 }
 
 fn slot(what: &str) -> String {
@@ -435,6 +451,15 @@ pub(crate) fn run(
     let classifier = Classifier::new(snapshot.today().unwrap_or(state));
     let policy = strict_policy(audience);
     let visible = |record: &Record, field: Field| classifier.may_show(record, field, &policy);
+    let withheld = Withheld {
+        is: &|id| {
+            id != case
+                && state
+                    .current(id)
+                    .is_some_and(|record| !visible(record, Field::Identity))
+        },
+        quotes: RefCell::default(),
+    };
     let records: Vec<(String, &Record)> = state
         .records()
         .filter(|record| record.header.case_id == case)
@@ -693,7 +718,7 @@ pub(crate) fn run(
         // re-read every full excerpt just to construct a suggestion.
         let mut labels = BTreeMap::new();
         let mut quote_for = |id: &str| {
-            let q = quote(store, state, &snapshot, id, &cite, &visible)?;
+            let q = quote(store, state, &snapshot, id, &cite, &visible, &withheld)?;
             if let Some(label) = &q.label {
                 labels.insert(id.to_owned(), label.clone());
             }
@@ -873,8 +898,12 @@ pub(crate) fn run(
                 let id = id.to_string();
                 labels
                     .remove(&id)
-                    .or_else(|| quote(store, state, &snapshot, &id, &cite, &visible)?.label)
+                    .or_else(|| {
+                        quote(store, state, &snapshot, &id, &cite, &visible, &withheld)?.label
+                    })
             })
+            // Its row names are the source's, so it is not reworded either.
+            && !withheld.named_in(&figure)
         {
             notes.push_str(&figure);
         }
@@ -1091,6 +1120,8 @@ pub(crate) fn run(
         "Terms: {}",
         slot("define each word a reader outside the project would not know")
     );
+    let (out, replaced) = replace_withheld(&out, withheld.is);
+    let left_out = withheld.quotes.take();
 
     let mut prefix = workspace_argv(store.workspace());
     prefix.extend(["--case".into(), case.to_string()]);
@@ -1113,12 +1144,28 @@ pub(crate) fn run(
     });
     let mut output = Output::success("report_draft", value, out.trim_end().to_owned());
     output.set_field("next", json!([{"kind": "local_read", "argv": check}]));
+    let mut notice = String::new();
     if let Some(text) = unfinished {
         output.set_field("finishing", finishing_value);
         if format != crate::Format::Json {
-            output.set_notice(text);
+            notice = text;
         }
     }
+    // For the person who runs the command, never in the draft (bn-2d24).
+    if let Some(warning) = replaced_warning(replaced.len()) {
+        output.set_field("replaced", json!(replaced));
+        let _ = writeln!(notice, "{warning}");
+    }
+    if !left_out.is_empty() {
+        output.set_field("quotes_left_out", json!(left_out));
+        let _ = writeln!(
+            notice,
+            "warning: left out the quote of {}: the quote or its file name names a record withheld \
+             from this audience, and neither is ever reworded.",
+            ids(&left_out.iter().collect::<Vec<_>>())
+        );
+    }
+    output.set_notice(notice);
     Ok(output)
 }
 
@@ -1521,6 +1568,7 @@ fn quote<'a>(
     observation: &str,
     cite: &impl Fn(&str) -> Option<&'a Record>,
     visible: &impl Fn(&Record, Field) -> bool,
+    withheld: &Withheld<'_>,
 ) -> Option<QuoteText> {
     let record = cite(observation)?;
     if record.header.id.kind() != Kind::Observation
@@ -1558,6 +1606,11 @@ fn quote<'a>(
     let all = source_lines(&text, span.start, span.end);
     let wanted = usize::try_from(span.end - span.start + 1).ok()?;
     if all.len() != wanted || all.iter().any(|line| line.contains("<!-- write:")) {
+        return None;
+    }
+    // The file name is part of the citation the check resolves.
+    if withheld.named_in(&name) || all.iter().any(|line| withheld.named_in(line)) {
+        withheld.quotes.borrow_mut().insert(record.header.id);
         return None;
     }
     // A passage over the check's limits is offered by its leading lines
