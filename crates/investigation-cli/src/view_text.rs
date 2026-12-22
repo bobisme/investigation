@@ -919,6 +919,9 @@ pub(crate) fn brief(view: &Value, omitted_observation_read: Option<&[String]>) -
             }
         }
     }
+    if view[crate::inherited_trust::OMITTED_FIELD].is_string() {
+        out.push(crate::inherited_trust::OMITTED_TEXT.to_owned());
+    }
     let trust = &view["inherited_trust"];
     if let Value::Object(levels) = &trust["items_by_level"] {
         let mut parts = vec!["inherited_trust".to_owned()];

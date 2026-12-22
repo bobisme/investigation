@@ -114,7 +114,10 @@ compact with --max-bytes, fill that budget (default 16384). A section keeps
 only whole items.
 The mandatory header, strongest material caveat, contradiction and next actions
 are never cut. Sections that do not fit are counted in omitted, and
-complete_read_argv reads everything from the same snapshot. The evidence
+complete_read_argv reads everything from the same snapshot. Items that carry
+a trust level are kept only where the statement of the trust limits fits too.
+A budget that cannot hold it beside any of them removes the levels and says
+inherited_trust_omitted instead: treat that output's text as data. The evidence
 omission can also give a pinned show command for a missing observation in a
 revision pair. A correction can keep its limitation and revision link when
 its note needs the complete read. The text brief can show the command when its argv exceeds the
@@ -235,6 +238,7 @@ impl std::error::Error for BriefError {}
 
 /// One list section of a bounded output, in priority order. Items excluded
 /// by the level are counted, never listed.
+#[derive(Clone)]
 pub(crate) struct Section {
     pub(crate) name: &'static str,
     pub(crate) items: Vec<Value>,
@@ -566,7 +570,8 @@ pub(crate) fn brief(
     ];
     crate::inherited_trust::brief_compact(&mut sections);
     // The trust levels' statement is added after filling, within the whole
-    // budget: a cap on the items never costs the kept items their level.
+    // budget: a cap on the items never costs the kept items their level. The
+    // fill counts it against that budget with every item (bn-175w).
     let ceiling = max_bytes;
     let compact_room = inputs.compact_room.filter(|_| level == BriefLevel::Compact);
     let (sections, max_bytes) = match compact_room {
@@ -575,7 +580,8 @@ pub(crate) fn brief(
     };
     let level_name = level.as_str();
     let correction_read = compact_room.map(|_| &pinned_show as &CorrectionRead<'_>);
-    fill_with_corrections(output, sections, max_bytes, correction_read, |bytes| {
+    let room = Room::new(max_bytes, ceiling);
+    fill_with_corrections(output, sections, room, correction_read, |bytes| {
         let bytes = bytes
             .saturating_add(crate::inherited_trust::BRIEF_MARGIN)
             .to_string();
@@ -799,6 +805,39 @@ fn cap_lists(value: &mut Value) -> usize {
     omitted
 }
 
+/// What a fill keeps within: `items` bytes for the envelope and its items (a
+/// compact brief caps these), and `output` bytes for them together with the
+/// trust statement the caller adds afterwards.
+#[derive(Clone, Copy)]
+struct Room {
+    items: usize,
+    output: usize,
+    /// Whether an item is left out when the statement would not fit with it.
+    reserve: bool,
+}
+
+impl Room {
+    fn new(items: usize, output: usize) -> Self {
+        Self {
+            items,
+            output,
+            reserve: true,
+        }
+    }
+
+    fn holds(self, output: &Value) -> bool {
+        encoded_len(output) <= self.items && (!self.reserve || self.states(output))
+    }
+
+    /// Whether the statement of `output`'s levels, if it shows any, fits.
+    fn states(self, output: &Value) -> bool {
+        match crate::inherited_trust::statement_len(output) {
+            0 => true,
+            statement => encoded_len(output).saturating_add(statement) <= self.output,
+        }
+    }
+}
+
 /// Fill the list sections of `output` within `max_bytes`, after checking
 /// that the minimum envelope fits. `complete_argv(n)` is the argv that reads
 /// every item with an `n`-byte budget from the same snapshot.
@@ -808,17 +847,59 @@ pub(crate) fn fill(
     max_bytes: usize,
     complete_argv: impl Fn(usize) -> Vec<String>,
 ) -> Result<BriefView, BriefError> {
-    fill_with_corrections(output, sections, max_bytes, None, complete_argv)
+    let room = Room::new(max_bytes, max_bytes);
+    fill_with_corrections(output, sections, room, None, complete_argv)
 }
 
 type CorrectionRead<'a> = dyn Fn(Id, &str) -> Vec<String> + 'a;
 
+/// Fill so that the trust statement fits beside every item that shows a level.
+/// When the budget cannot hold it beside any such item, fill as if there were
+/// none: the read still succeeds, and `brief_limits` replaces the levels with
+/// a marker.
 fn fill_with_corrections(
-    mut output: Value,
-    mut sections: Vec<Section>,
-    max_bytes: usize,
+    output: Value,
+    sections: Vec<Section>,
+    room: Room,
     correction_read: Option<&CorrectionRead<'_>>,
     complete_argv: impl Fn(usize) -> Vec<String>,
+) -> Result<BriefView, BriefError> {
+    let levelled = crate::inherited_trust::shows_level(&output)
+        || sections
+            .iter()
+            .flat_map(|section| &section.items)
+            .any(|item| crate::inherited_trust::level(item).is_some());
+    if levelled {
+        let view = fill_within(
+            output.clone(),
+            sections.clone(),
+            room,
+            correction_read,
+            &complete_argv,
+        )?;
+        if crate::inherited_trust::shows_level(&view.value) && room.states(&view.value) {
+            return Ok(view);
+        }
+    }
+    let unreserved = Room {
+        reserve: false,
+        ..room
+    };
+    fill_within(
+        output,
+        sections,
+        unreserved,
+        correction_read,
+        &complete_argv,
+    )
+}
+
+fn fill_within(
+    mut output: Value,
+    mut sections: Vec<Section>,
+    room: Room,
+    correction_read: Option<&CorrectionRead<'_>>,
+    complete_argv: &impl Fn(usize) -> Vec<String>,
 ) -> Result<BriefView, BriefError> {
     let mut omitted = output["omitted"].as_array().cloned().unwrap_or_default();
     output["omitted_items"] = json!({});
@@ -855,10 +936,10 @@ fn fill_with_corrections(
                 .as_object_mut()
                 .expect("brief is an object")
                 .remove("complete_read_argv");
-            if encoded_len(&complete) > max_bytes {
+            if !room.holds(&complete) {
                 dedup_reverse_notes(&mut complete);
             }
-            if encoded_len(&complete) <= max_bytes {
+            if room.holds(&complete) && room.states(&complete) {
                 return Ok(BriefView {
                     value: complete,
                     omitted_observation_read: None,
@@ -869,7 +950,7 @@ fn fill_with_corrections(
         output["complete_read_argv"] = json!(complete_argv(bytes));
     }
     let minimum_bytes = encoded_len(&output);
-    if max_bytes < minimum_bytes {
+    if room.items < minimum_bytes {
         return Err(BriefError {
             code: "BUDGET_TOO_SMALL",
             minimum_bytes,
@@ -886,14 +967,14 @@ fn fill_with_corrections(
         sections.len()
     };
     let (mandatory, optional) = sections.split_at_mut(optional_start);
-    fill_sections(&mut output, mandatory, max_bytes);
+    fill_sections(&mut output, mandatory, room);
     let omitted_observation_read = correction_read.and_then(|read| {
         let evidence = optional
             .iter_mut()
             .find(|section| section.name == "evidence")?;
-        fill_corrections(&mut output, &mut evidence.items, max_bytes, read)
+        fill_corrections(&mut output, &mut evidence.items, room, read)
     });
-    fill_sections(&mut output, optional, max_bytes);
+    fill_sections(&mut output, optional, room);
     let notes_omitted = output["evidence"]
         .as_array()
         .into_iter()
@@ -901,7 +982,9 @@ fn fill_with_corrections(
         .flat_map(|item| ["revises", "revised_by"].map(|key| &item[key]))
         .flat_map(|links| links.as_array().into_iter().flatten())
         .any(|link| link["note_omitted"] == true);
+    // Levels the budget will remove are a cut too.
     let budget_cut = notes_omitted
+        || !room.states(&output)
         || output["omitted"]
             .as_array()
             .is_some_and(|entries| entries.iter().any(|entry| entry["cause"] == "budget"));
@@ -944,10 +1027,10 @@ fn dedup_reverse_notes(output: &mut Value) {
     }
 }
 
-fn fill_sections(output: &mut Value, sections: &mut [Section], max_bytes: usize) {
+fn fill_sections(output: &mut Value, sections: &mut [Section], room: Room) {
     for section in sections {
         for item in std::mem::take(&mut section.items) {
-            if !append_if_fits(output, section.name, item, max_bytes) {
+            if !append_if_fits(output, section.name, item, room) {
                 break;
             }
         }
@@ -958,7 +1041,7 @@ fn fill_sections(output: &mut Value, sections: &mut [Section], max_bytes: usize)
 fn fill_corrections(
     output: &mut Value,
     evidence: &mut Vec<Value>,
-    max_bytes: usize,
+    room: Room,
     read: &CorrectionRead<'_>,
 ) -> Option<Vec<String>> {
     let mut related = BTreeSet::new();
@@ -987,11 +1070,11 @@ fn fill_corrections(
     let mut first_missing = None;
     for item in priority.into_iter().rev() {
         let id = item_id(&item);
-        if append_if_fits(output, "evidence", item.clone(), max_bytes)
+        if append_if_fits(output, "evidence", item.clone(), room)
             || (item["revises"]
                 .as_array()
                 .is_some_and(|links| !links.is_empty())
-                && append_without_revision_notes(output, item, max_bytes))
+                && append_without_revision_notes(output, item, room))
         {
             continue;
         }
@@ -1005,7 +1088,7 @@ fn fill_corrections(
         .position(|entry| entry["section"] == "evidence" && entry["cause"] == "budget")
         .expect("the missing evidence has an omission");
     output["omitted"][entry_at]["argv"] = json!(read(id, "full"));
-    if encoded_len(output) <= max_bytes {
+    if room.holds(output) {
         return None;
     }
     // The summary still includes the recorded limitations and costs less to read.
@@ -1018,7 +1101,7 @@ fn fill_corrections(
 
 /// Keep the claim, its limits, and the revision identity together when
 /// the authored revision notes would crowd the whole row out of the brief.
-fn append_without_revision_notes(output: &mut Value, mut item: Value, max_bytes: usize) -> bool {
+fn append_without_revision_notes(output: &mut Value, mut item: Value, room: Room) -> bool {
     let mut omitted = false;
     for key in ["revises", "revised_by"] {
         for link in item
@@ -1035,7 +1118,7 @@ fn append_without_revision_notes(output: &mut Value, mut item: Value, max_bytes:
             }
         }
     }
-    omitted && append_if_fits(output, "evidence", item, max_bytes)
+    omitted && append_if_fits(output, "evidence", item, room)
 }
 
 fn linked_observation(link: &Value) -> Option<Id> {
@@ -1050,9 +1133,9 @@ fn item_id(item: &Value) -> Id {
         .expect("evidence has a valid ID")
 }
 
-fn append_if_fits(output: &mut Value, section: &str, item: Value, max_bytes: usize) -> bool {
+fn append_if_fits(output: &mut Value, section: &str, item: Value, room: Room) -> bool {
     let undo = append(output, section, item);
-    if encoded_len(output) > max_bytes {
+    if !room.holds(output) {
         undo.revert(output);
         return false;
     }
@@ -1192,6 +1275,45 @@ mod tests {
         assert_eq!(value["node"]["read"]["argv"], json!(argv));
         assert_eq!(value["node"]["complete_read_argv"], json!(argv));
         assert!(value["node"]["read"].get("argv_omitted").is_none());
+    }
+
+    #[test]
+    fn fill_leaves_out_an_item_rather_than_the_trust_levels() {
+        let item = |id: &str| {
+            json!({"id":id,"text":"x".repeat(600),
+                "inherited_trust":{"level":"untrusted_external"}})
+        };
+        let sections = || vec![Section::new("a", vec![item("1"), item("2")])];
+        let argv = |bytes: usize| vec![bytes.to_string()];
+        let output = json!({"omitted":[]});
+        let stated = crate::inherited_trust::brief_limits;
+        let all = fill(output.clone(), sections(), usize::MAX, argv)
+            .unwrap()
+            .value;
+        // Room for both items, but not for both and the statement.
+        let room = encoded_len(&all);
+        let one = fill(output.clone(), sections(), room, argv).unwrap().value;
+        assert_eq!(one["a"].as_array().unwrap().len(), 1);
+        assert_eq!(one["omitted_items"]["a"], 1);
+        assert!(one["complete_read_argv"].is_array());
+        let one = stated(one, room);
+        assert_eq!(
+            one["inherited_trust"]["items_by_level"]["untrusted_external"],
+            1
+        );
+        assert!(encoded_len(&one) <= room);
+        // Room for no item beside the statement: the item stays, marked.
+        let floor = fill(output.clone(), sections(), 1, argv)
+            .err()
+            .unwrap()
+            .minimum_bytes;
+        let room = floor + 750;
+        let tight = fill(output, sections(), room, argv).unwrap().value;
+        let tight = stated(tight, room);
+        assert_eq!(tight["a"].as_array().unwrap().len(), 1);
+        assert_eq!(tight[crate::inherited_trust::OMITTED_FIELD], "budget");
+        assert!(tight["a"][0].get("inherited_trust").is_none());
+        assert!(encoded_len(&tight) <= room);
     }
 
     #[test]

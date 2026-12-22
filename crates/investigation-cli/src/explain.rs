@@ -75,7 +75,8 @@ CASE_REQUIRED, which names the cases and gives the retry with --case.
 them are listed in more, each with an argv that continues from it.
 --max-bytes is a ceiling on serialized UTF-8 bytes including the final newline;
 nodes that do not fit are counted in omitted and complete_read_argv reads them
-all. The printed commands name the workspace by its absolute path, so under
+all. Where the statement of the trust limits cannot fit beside any node, the
+trust levels are removed and inherited_trust_omitted says so. The printed commands name the workspace by its absolute path, so under
 --max-bytes a longer path can leave room for fewer nodes. Without it each path
 counts as 24 bytes whatever its length, so the same nodes are shown wherever the
 workspace is.
@@ -1178,30 +1179,14 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
                 .to_string(),
         ])
     };
-    // Room for the trust limit first (bn-1amh): a conclusion's account can
-    // take the slack the limit used to fit in, and the levels would go.
-    let reserve =
-        crate::inherited_trust::brief_reserve(std::iter::once(&output["subject"]).chain(&rest));
-    let reserved = (reserve > 0)
-        .then(|| {
-            brief::fill(
-                output.clone(),
-                vec![brief::Section::new("nodes", rest.clone())],
-                budget.saturating_sub(reserve),
-                complete,
-            )
-            .ok()
-        })
-        .flatten();
-    let filled = match reserved {
-        Some(view) => Ok(view),
-        None => brief::fill(
-            output,
-            vec![brief::Section::new("nodes", rest)],
-            budget,
-            complete,
-        ),
-    };
+    // The fill counts the trust limit with the nodes (bn-1amh, bn-175w): a
+    // conclusion's account can take the slack the limit used to fit in.
+    let filled = brief::fill(
+        output,
+        vec![brief::Section::new("nodes", rest)],
+        budget,
+        complete,
+    );
     let filled = filled.map_err(|mut error| {
         error.minimum_bytes = charge.minimum(&error);
         let minimum = error.minimum_bytes + 1;
@@ -1362,6 +1347,9 @@ fn text(view: &Value, cut: &[Cut], expand: &str) -> String {
     if let Some(limits) = view["inherited_trust"]["limits"].as_str() {
         lines.push(format!("Trust limits: {limits}"));
     }
+    if view[crate::inherited_trust::OMITTED_FIELD].is_string() {
+        lines.push(crate::inherited_trust::OMITTED_TEXT.to_owned());
+    }
     if let Some(argv) = view["complete_read_argv"].as_array() {
         let argv: Vec<String> = argv
             .iter()
@@ -1370,7 +1358,10 @@ fn text(view: &Value, cut: &[Cut], expand: &str) -> String {
         let count = view["omitted_items"]["nodes"]
             .as_u64()
             .map_or(cut.len(), |count| count as usize);
-        lines.push(format!("Omitted for budget: {count} node(s), not drawn:"));
+        // No node is cut when only the trust levels did not fit.
+        if count > 0 {
+            lines.push(format!("Omitted for budget: {count} node(s), not drawn:"));
+        }
         for node in cut.iter().take(TEXT_LISTED) {
             let mut line = format!("  {}", node.id);
             if let Some(from) = node.from {
