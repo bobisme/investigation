@@ -499,9 +499,11 @@ impl<'i, 'a> Report<'i, 'a> {
                     .trim_start_matches("human_")
                     .replace('_', " "),
                 code(&snapshot.file.owner),
+                // True of a printed report and of an exported one: only
+                // `export` writes the copy (bn-2war).
                 item.member.as_ref().map_or_else(
                     |reason| (*reason).to_owned(),
-                    |_| "copied beside this report".to_owned()
+                    |_| "`export` copies it".to_owned()
                 ),
                 if subjects.is_empty() {
                     "none included".to_owned()

@@ -8,7 +8,7 @@ This case is inconclusive: the recorded evidence did not settle its question, an
 
 ## Appendix: records and verification
 
-- Case `case-30w`, snapshot 2, head `sha256:415f0c53ab6616de68c5f01a997a760d0da67e8a47473ec82913f17f1c9ceb6c`. Rendered as `case-report` by `inv.export.case-report.v27` from this snapshot alone, with no model call.
+- Case `case-30w`, snapshot 2, head `sha256:415f0c53ab6616de68c5f01a997a760d0da67e8a47473ec82913f17f1c9ceb6c`. Rendered as `case-report` by `inv.export.case-report.v28` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-30w` revision 2, status `closed`, outcome `inconclusive`, mode `explore`.
   - Closure reason: No sample was supplied.

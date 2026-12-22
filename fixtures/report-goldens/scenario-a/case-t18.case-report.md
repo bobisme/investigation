@@ -84,7 +84,7 @@ Measured `0 count`. `scheduler-only-test.json` the whole file, no quote; selecto
 
 ## Appendix: records and verification
 
-- Case `case-t18`, snapshot 30, head `sha256:be77b7f5df599c06e34cf6442abfc8c8a62335f401fea959898c8b1593c667d5`. Rendered as `case-report` by `inv.export.case-report.v27` from this snapshot alone, with no model call.
+- Case `case-t18`, snapshot 30, head `sha256:be77b7f5df599c06e34cf6442abfc8c8a62335f401fea959898c8b1593c667d5`. Rendered as `case-report` by `inv.export.case-report.v28` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-t18` revision 2, status `closed`, outcome `answered`, mode `explain`.
   - Closure reason: The synthetic fixture isolates the scoped mechanism.

@@ -2522,7 +2522,7 @@ fn assert_human_listing_matches_files(label: &str, exported: &Exported) -> usize
         {
             let file = between(line, "- Human file `", "`");
             let digest = between(line, "SHA-256 `", "`");
-            let copy = line.contains("; copy `human/sha256/");
+            let copy = line.contains("puts the captured copy at `human/sha256/");
             assert_eq!(copy, holds(&digest), "{label}: {path}: {line}");
             if !copy {
                 assert!(line.contains("; not copied"), "{label}: {path}: {line}");
@@ -2545,7 +2545,7 @@ fn assert_human_listing_matches_files(label: &str, exported: &Exported) -> usize
             .take_while(|line| line.starts_with('|'))
         {
             let file = between(line, "| `", "`");
-            let copy = line.contains("| copied beside this report |");
+            let copy = line.contains("| `export` copies it |");
             assert_eq!(present.get(&file), Some(&copy), "{label}: {path}: {line}");
             checked += 1;
         }

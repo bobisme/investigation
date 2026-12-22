@@ -674,7 +674,11 @@ impl<'a> Report<'_, 'a> {
                     .map_or_else(|| "unknown".to_owned(), |bytes| bytes.to_string()),
                 item.member.as_deref().map_or_else(
                     |reason| (*reason).to_owned(),
-                    |member| format!("copy {}", code(member))
+                    // `report` writes no copy, so name who does (bn-2war).
+                    |member| format!(
+                        "`export` of this report puts the captured copy at {}",
+                        code(member)
+                    )
                 ),
                 code(&snapshot.annotation.id.to_string()),
                 if subjects.is_empty() {

@@ -103,7 +103,10 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError, records::refs};
 /// a Draft; else "**Draft.** Closed as OUTCOME on DAY, but not final: …",
 /// naming the submitted report, then "Next step:". A case closed
 /// inconclusive, abandoned or superseded still reads Final.
-pub const VERSION: &str = "inv.export.decision-record.v20";
+/// v21 (bn-2war): a copied human file reads "`export` copies it" in the body and
+/// "`export` of this report puts the captured copy at `human/sha256/<hex>`" in
+/// the appendix, since `report` prints this file and writes no copy.
+pub const VERSION: &str = "inv.export.decision-record.v21";
 
 /// The record's file name.
 pub const FILE: &str = "decision-record.md";

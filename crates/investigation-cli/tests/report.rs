@@ -593,3 +593,102 @@ fn a_sources_files_say_what_each_is() {
         assert!(show.contains(&title), "{title} not in:\n{show}");
     }
 }
+
+/// bn-2war: `report` writes only the Markdown, so it must not say that a
+/// human file's copy lies beside it. It says `export` makes the copy, and in
+/// that export the path it names holds the captured bytes.
+#[test]
+fn report_names_the_human_file_copy_that_only_export_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    demo(cwd, "debug");
+    let case = json_of(cwd, &["--workspace", "debug", "brief"])["case"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // A snapshot as earlier workspaces hold it (ADR 0043): the bytes
+    // retained by an ingest, then a note annotation naming the file.
+    let note: &[u8] = b"# Plan\n\nThe proxy timeout is 30 s.\n";
+    let inbox = cwd.join("debug/inbox");
+    std::fs::create_dir_all(&inbox).unwrap();
+    std::fs::write(inbox.join("plan.md"), note).unwrap();
+    let write = |name: &str, value: Value| {
+        std::fs::write(cwd.join(name), value.to_string()).unwrap();
+    };
+    write(
+        "ingest.json",
+        serde_json::json!({
+            "schema_version": "inv.ingest.v1", "command_id": "note-bytes", "actor": ACTOR,
+            "case_id": case,
+            "source": {"title": "Human file snapshot: Notes/plan.md",
+                "identity": "Notes/plan.md", "format": "text/markdown"},
+            "paths": [inbox.join("plan.md")], "classification": "internal",
+            "extract_text": false
+        }),
+    );
+    let ingested = json_of(
+        cwd,
+        &[
+            "--workspace",
+            "debug",
+            "source",
+            "ingest",
+            "--input",
+            "ingest.json",
+        ],
+    );
+    let item = &ingested["items"][0];
+    write(
+        "annotate.json",
+        serde_json::json!({
+            "schema_version": "inv.command.v1", "command_id": "note-annotation",
+            "case_id": case, "actor": ACTOR, "preconditions": [],
+            "operations": [{"op": "annotation.add", "payload": {
+                "subject_refs": [{"id": case, "revision": 1}],
+                "content": {"kind": "artifact",
+                    "artifact_ref": {"id": item["artifact_id"], "revision": 1},
+                    "digest": item["digest"]},
+                "role": "note",
+                "classification": {"level": "internal", "reason": null, "tags": []},
+                "human_file": {"path": "Notes/plan.md"}}}]
+        }),
+    );
+    ok(
+        cwd,
+        &["--workspace", "debug", "record", "--input", "annotate.json"],
+    );
+
+    let member = format!(
+        "human/sha256/{}",
+        item["digest"]
+            .as_str()
+            .unwrap()
+            .trim_start_matches("sha256:")
+    );
+    for (flag, kind) in [("case", "case-report"), ("decision", "decision-record")] {
+        let (stdout, _) = ok(cwd, &["--workspace", "debug", "report", "--kind", flag]);
+        let out = format!("{flag}-export");
+        let file = exported(cwd, "debug", kind, "internal", &out);
+        assert_eq!(
+            String::from_utf8_lossy(&stdout),
+            String::from_utf8_lossy(&file),
+            "{kind}"
+        );
+        assert_eq!(stdout, file, "{kind}");
+
+        let report = String::from_utf8(stdout).unwrap();
+        assert!(!report.contains("beside this report"), "{report}");
+        assert!(
+            report.contains("| `Notes/plan.md` | note snapshot | `human` | `export` copies it |"),
+            "{report}"
+        );
+        assert!(
+            report.contains(&format!(
+                "; `export` of this report puts the captured copy at `{member}`;"
+            )),
+            "{report}"
+        );
+        assert_eq!(std::fs::read(cwd.join(&out).join(&member)).unwrap(), note);
+    }
+    assert!(!cwd.join("human").exists(), "report wrote a copy");
+}

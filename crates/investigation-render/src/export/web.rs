@@ -96,7 +96,9 @@ pub const KIND: &str = "web";
 /// v3 (bn-2mzd): with canonical IDs, the Human Files section links the copy
 /// of a snapshot whose bytes hold identifiers instead of saying it was not
 /// copied, and the omission is gone.
-pub const VERSION: &str = "inv.export.web.v3";
+/// v4 (bn-2war): the `case-report.md` it holds words a copied human file as
+/// `case-report.v28`.
+pub const VERSION: &str = "inv.export.web.v4";
 
 /// The first page.
 pub const INDEX_FILE: &str = "index.html";
