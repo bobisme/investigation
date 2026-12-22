@@ -2,9 +2,15 @@
 # this to pick its version; anywhere else the variable has no effect.
 export MISE_CARGO_DENY_VERSION := "0.20.2"
 
-check: format lint test boundaries neutrality finish-path hygiene devsets traceability audit
+check: gate audit
 
-check-offline: format lint test boundaries neutrality finish-path hygiene devsets traceability (audit "--offline")
+# Needs `cargo fetch --locked` once in the root and once with `--manifest-path fuzz/Cargo.toml`.
+check-offline: gate (audit "--offline")
+
+# Every check but the dependency audit, for `check` and `check-offline` alike. Add a new
+# check here, not as a CI step of its own, so it fails before a push and not after one.
+[private]
+gate: format lint fuzz-build test boundaries neutrality finish-path hygiene devsets traceability fixtures contracts worked-cases
 
 format:
     cargo fmt --all --check
@@ -33,7 +39,7 @@ test:
         cargo nextest run --locked --workspace --all-features --no-fail-fast
         cargo test --locked --workspace --all-features --doc
     else
-        cargo test --locked --workspace --all-features
+        cargo test --locked --workspace --all-features --no-fail-fast
     fi
 
 # The tests an edit can affect, for the edit-test loop (bn-jl2v): every crate
@@ -105,6 +111,49 @@ traceability:
     python3 -B scripts/test-trace-runner.py
     python3 -B scripts/test-a-gate-cost.py
 
+# Fixture digests, answer keys and the first-use and A-gate graders. Under a second.
+fixtures:
+    python3 scripts/check-fixture-families.py
+    python3 scripts/check-scenario-d-fixture.py
+    python3 scripts/check-scenario-b-fixture.py
+    python3 scripts/grade-a-gate.py self-test
+    python3 scripts/check-a-gate-fixtures.py
+    python3 scripts/check-first-use.py
+
+# What the built executable publishes: the frozen v1 schemas, compared with those of a
+# base revision, the help and error goldens, and both quickstarts as written. The base is
+# V1_SCHEMA_BASE (CI sets it), else where this tree left origin/main, which is what CI
+# compares a push with. About 3 s once the binary is built.
+contracts:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    base="${V1_SCHEMA_BASE:-$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main)}"
+    binary="$(python3 scripts/built_binary.py)"
+    set -x
+    python3 scripts/check-v1-schemas.py "$binary" --against "$base"
+    python3 scripts/check-cli-goldens.py "$binary"
+    python3 scripts/check-readme-quickstart.py "$binary"
+
+# Worked cases through the built executable, side by side: about 12 s in all.
+[parallel]
+worked-cases: scenario-b diagnostic-logs python-producer
+
+scenario-b:
+    python3 scripts/scenario_b_proof.py --bin "$(python3 scripts/built_binary.py)"
+
+# Scenarios A and C with trace logging: no evidence text or local path reaches stderr.
+diagnostic-logs:
+    python3 scripts/check-diagnostic-logs.py "$(python3 scripts/built_binary.py)"
+
+# The Python example's own self-check. The conformance tests drive only its adapter.
+python-producer:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    binary="$(python3 scripts/built_binary.py)"
+    scratch="$(mktemp -d)"
+    trap 'rm -rf -- "$scratch"' EXIT
+    python3 examples/python-producer/producer.py --bin "$binary" --workspace "$scratch/work" --fixtures fixtures
+
 audit *options:
     cargo-deny --locked --all-features {{options}} check advisories licenses sources
 
@@ -114,6 +163,30 @@ audit *options:
 # job. `just acceptance --quick` skips the slow trial-task rehearsals.
 acceptance *options:
     python3 scripts/acceptance-measures.py {{options}}
+
+# The CI steps `just check` leaves out because each takes minutes: the offline job, the
+# install block of docs/quickstart.md, the minimum Rust version and the Milestone B proof
+# (of the committed tree; its report stays in target/milestone-b.json). Keep TMPDIR to 15
+# characters or fewer: a long workspace path uses up the size limit of compact `brief`, and
+# two tests then fail.
+check-slow: offline
+    #!/usr/bin/env bash
+    set -euo pipefail
+    binary="$(python3 scripts/built_binary.py)"
+    scratch="$(mktemp -d)"
+    trap 'rm -rf -- "$scratch"' EXIT
+    minimum="$(sed -n 's/^rust-version = "\(.*\)"$/\1.0/p' Cargo.toml)"
+    set -x
+    python3 scripts/check-readme-quickstart.py "$binary" --install "$scratch/install"
+    cargo "+$minimum" check --locked --workspace --all-targets --all-features
+    python3 scripts/prove_milestone_b.py "$binary" --output target/milestone-b.json
+
+# The CI offline job: every test, then the acceptance measures, with loopback and no other
+# network, a cleared environment and a minimal PATH (scripts/offline-job.sh).
+offline:
+    cargo fetch --locked
+    bash scripts/offline-job.sh cargo test --locked --offline --workspace --all-features --no-fail-fast
+    bash scripts/offline-job.sh python3 scripts/acceptance-measures.py --offline
 
 # Plan §10.5 benchmarks on release builds; writes target/bench/report.json.
 # Not part of `check` (a smoke run of the harness is). Pass options through,

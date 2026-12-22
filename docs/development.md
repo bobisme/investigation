@@ -9,7 +9,8 @@ the tested configurations are listed in the
 [support matrix](support-matrix.md#versions).
 
 Run `just check` for formatting, linting, tests, crate direction, domain
-neutrality, and the RustSec, license, and dependency source checks. Domain
+neutrality, the published schemas, goldens, quickstarts and worked cases, and
+the RustSec, license, and dependency source checks. Domain
 neutrality is two checks: `scripts/check-boundaries.py` (the reviewed
 deny-list) and `scripts/check-neutrality.py`, the Milestone B proof's
 neutrality scan run alone, which adds named tools and security terms and
@@ -28,9 +29,16 @@ so a tmpfs does not weaken what they check. Real power-loss behaviour is the
 LazyFS job's concern (`scripts/qualify-lazyfs.sh`).
 
 The Linux offline job fetches locked dependencies first, then runs the full
-Rust suite with an isolated network namespace, a clean environment, and a
-PATH containing the pinned toolchain and the native linker tools. Tests should
-use checked-in fixtures and temporary workspaces.
+Rust suite and the acceptance measures through `scripts/offline-job.sh`: a
+network namespace with loopback up and no other route, a clean environment, and
+a PATH containing the pinned toolchain, the native linker tools, Python 3 and
+OpenSSL. `just offline` runs the same commands locally, without root. Tests
+should use checked-in fixtures and temporary workspaces.
+
+`just check-slow` runs the CI steps that `just check` leaves out because each
+takes minutes: the offline job, the documented install, the minimum Rust
+version and the Milestone B proof. Give it a `TMPDIR` of 15 characters or
+fewer.
 
 `fixtures/scenarios/` holds the Scenario A, B, C and D workspaces. Tests read
 them and never write them. `python3 scripts/scenario-fixtures.py

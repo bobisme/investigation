@@ -5,7 +5,8 @@ dev-dependencies (syn, regex and getrandom gain features through them), so it co
 second copy of most of the graph beside the test build's: about 12 s after an edit to core
 and a whole extra graph in a fresh workspace (bn-312l). The test build's own `investigation`
 binary is the one the cargo tests run, and is up to date once `just test` has built; when it
-has not, this builds it (and the test targets) once. Load with runpy:
+has not, this builds it (and the test targets) once. Run this file to
+print the path, or load it with runpy:
 
     BINARY = runpy.run_path(str(ROOT / "scripts/built_binary.py"))["built_binary"]
 """
@@ -30,3 +31,7 @@ def built_binary():
                 and message.get("executable"):
             return Path(message["executable"])
     raise SystemExit("cargo built no investigation executable")
+
+
+if __name__ == "__main__":
+    print(built_binary())

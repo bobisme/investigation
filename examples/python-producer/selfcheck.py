@@ -199,7 +199,7 @@ def check_kinds(binary, fixtures, base):
             for artifact in retained:
                 check(artifact["digest"].startswith("sha256:") and artifact["size_bytes"] > 0, name + ": mapping")
             check(canon["evidence_validity"] == "unknown", name + ": validity")
-            check(recorder.read(["check"]).get("ok") is True, name + ": workspace check")
+            check(recorder.read(["workspace", "check"]).get("ok") is True, name + ": workspace check")
             found[name] = canon
     return found
 

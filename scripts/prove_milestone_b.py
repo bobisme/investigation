@@ -113,9 +113,11 @@ class Proof:
         version = subprocess.run([openssl, "version"], capture_output=True, text=True).stdout.strip() if openssl else None
         self.path_record = {"programs": ["python3", "openssl"] if openssl else ["python3"],
                             "openssl": version or "absent: the release-trial self-test cannot seal"}
-        for name in ("home", "tmp"):
+        # Short names on purpose: compact `brief` has a size limit that its commands' workspace
+        # paths count towards, and two tests fail once TMPDIR is longer than 29 characters.
+        for name in ("home", "t"):
             (scratch / name).mkdir()
-        self.env = {"PATH": str(pathbin), "HOME": str(scratch / "home"), "TMPDIR": str(scratch / "tmp"),
+        self.env = {"PATH": str(pathbin), "HOME": str(scratch / "home"), "TMPDIR": str(scratch / "t"),
                     "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "TZ": "UTC", "PYTHONDONTWRITEBYTECODE": "1"}
         self.isolate = []
         bwrap = shutil.which("bwrap")
@@ -502,7 +504,7 @@ def main():
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     began, wall = datetime.now(timezone.utc), time.monotonic()
-    with tempfile.TemporaryDirectory(prefix="milestone-b-") as directory:
+    with tempfile.TemporaryDirectory(prefix="mb-") as directory:
         scratch = Path(directory)
         output = args.keep.resolve() if args.keep else scratch / "out"
         output.mkdir(parents=True)

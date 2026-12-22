@@ -10,7 +10,8 @@ Eval diagnoses and other real investigations in this repository are run in `inve
 ## Testing while you work
 
 - **While iterating, run `maw exec <ws> -- just test-affected`**, not the whole suite. It tests the crates you changed and every crate that depends on them; a change outside `crates/` runs everything. Narrow further with a test-name filter, which is intersected with the affected set: `just test-affected report_check`. Do not add `-E`: a second filterset is unioned with the affected one and widens the run.
-- **Run `just check` once, before committing.** It is the full gate (fmt, clippy, every test, doctests, the Python checks); `test-affected` is not a substitute.
+- **Run `just check` once, before committing.** It is the full gate (fmt, clippy, every test, doctests, the Python checks, and the schema, golden, quickstart and example checks); `test-affected` is not a substitute. CI's `check` job runs this same recipe.
+- **`just check-slow` runs the CI steps `just check` leaves out**: the offline job, the documented install, the minimum Rust version and the Milestone B proof. It takes many minutes, so run it when you change something one of them covers; `just offline` runs the offline job alone. Two tests fail under a long `TMPDIR` (over 29 characters for `just check`, over 15 for `just check-slow`), because the workspace path counts towards the size limit of compact `brief`; use one such as `/dev/shm/t`.
 - **Set `TMPDIR=/dev/shm` for test runs** if `/tmp` is short of space: the release-trial tests copy a ~200 MB binary per trial and fail on a full `/tmp`.
 - A new workspace starts with an empty `target/`: the first build takes 1-2 minutes. Later edits rebuild in 1-20 s (an edit to `investigation-core` is the slowest, since every crate depends on it).
 
