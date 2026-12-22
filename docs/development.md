@@ -37,8 +37,9 @@ should use checked-in fixtures and temporary workspaces.
 
 `just check-slow` runs the CI steps that `just check` leaves out because each
 takes minutes: the offline job, the documented install, the minimum Rust
-version and the Milestone B proof. Give it a `TMPDIR` of 15 characters or
-fewer.
+version and the Milestone B proof. Give it a `TMPDIR` of 70 characters or
+fewer (84 for `just check`): the release-trial harness puts a Unix socket below
+it, and a socket path holds at most 107 bytes.
 
 `fixtures/scenarios/` holds the Scenario A, B, C and D workspaces. Tests read
 them and never write them. `python3 scripts/scenario-fixtures.py

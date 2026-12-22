@@ -453,7 +453,12 @@ fn a_pinned_brief_or_explain_differs_from_the_head_only_by_its_label_current_use
         // leaves out and its complete read gives them all back.
         let pinned_default = read(tail, None, true);
         assert_same_items(&name, head_default, &pinned_default);
-        let bytes = serde_json::to_vec(&pinned_default).unwrap().len() + 1;
+        // Each path counts as 24 bytes against a default budget (bn-297c).
+        let bytes = pinned_default
+            .to_string()
+            .replace(workspace.to_str().unwrap(), &"w".repeat(24))
+            .len()
+            + 1;
         let limit: usize = if tail[0] == "brief" { 16_384 } else { 32_768 };
         assert!(bytes <= limit, "{name}: {bytes} bytes");
         if let Some(argv) = pinned_default["complete_read_argv"].as_array() {

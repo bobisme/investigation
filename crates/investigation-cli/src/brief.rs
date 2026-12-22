@@ -1,9 +1,11 @@
 //! `brief`: a bounded handoff read from one verified case snapshot.
 //!
 //! The budget is the exact count of serialized UTF-8 bytes, so the result does
-//! not depend on a tokenizer. The minimum envelope holds the case header, the
-//! effective status, freshness, the strongest material caveat, the
-//! contradiction and the next actions. It is bounded independently of case
+//! not depend on a tokenizer. Without `--max-bytes` each workspace path counts
+//! as a fixed length instead, so the result does not depend on where the
+//! workspace is either (see `path_charge`). The minimum envelope holds the
+//! case header, the effective status, freshness, the strongest material
+//! caveat, the contradiction and the next actions. It is bounded independently of case
 //! size: a long list inside it is capped, and `omitted` gives the count and an
 //! exact argv for the complete list. Each list section (outcomes, questions,
 //! evidence, inquiries) is then filled whole item by whole item, in priority
@@ -22,7 +24,10 @@ use investigation_core::{
 use investigation_store::journal::CaseReplay;
 use serde_json::{Value, json};
 
-use crate::views::{self, EffectiveStateInput, ViewDepth, project_record};
+use crate::{
+    path_charge,
+    views::{self, EffectiveStateInput, ViewDepth, project_record},
+};
 
 #[path = "brief_orientation.rs"]
 mod orientation;
@@ -58,9 +63,13 @@ answers to, write the report instead:
 ",
     crate::help_teach::finish_path!(),
     ".
---max-bytes counts serialized UTF-8 bytes of the JSON output, including the
-final newline. As a rough guide only, 4 bytes of English JSON are about one
-model token; no tokenizer is promised.
+--max-bytes is a ceiling on the serialized UTF-8 bytes of the JSON output,
+including the final newline. As a rough guide only, 4 bytes of English JSON are
+about one model token; no tokenizer is promised. The printed commands name the
+workspace by its absolute path, so under --max-bytes a longer path can leave
+room for fewer items. Without it each path counts as 24 bytes whatever its
+length: the same items are shown wherever the workspace is, and a longer path
+makes the output longer than the default budget.
 Text output lists the same items as that bounded JSON, one ID-first line per
 record with indented caveats and limitations, so it is shorter than the budget;
 use --format json for every field.
@@ -147,7 +156,7 @@ pub(crate) struct Args {
     /// Default: compact for text, standard for --format json.
     #[arg(long, value_enum)]
     pub(crate) level: Option<BriefLevel>,
-    /// Byte budget of the JSON output, including the final newline; text shows the same items.
+    /// Ceiling on the bytes of the JSON output, including the final newline; text shows the same items.
     /// Default: 16384; compact prioritizes the envelope, cite lines and outcomes, then up to 1024 more.
     #[arg(long)]
     pub(crate) max_bytes: Option<usize>,
@@ -208,6 +217,8 @@ pub struct BriefInputs {
 pub struct BriefError {
     pub code: &'static str,
     pub minimum_bytes: usize,
+    /// Stand-ins for the workspace path among those bytes (`path_charge`).
+    pub minimum_paths: usize,
 }
 
 impl std::fmt::Display for BriefError {
@@ -258,6 +269,8 @@ pub(crate) fn follow_up(prefix: &[String], tail: &[&str]) -> Vec<String> {
 pub(crate) struct BriefView {
     pub value: Value,
     pub omitted_observation_read: Option<Vec<String>>,
+    /// Stand-ins for the workspace path in the complete read (`path_charge`).
+    pub complete_paths: usize,
 }
 
 /// Produce a deterministic brief bounded by the exact compact JSON byte count.
@@ -277,11 +290,13 @@ pub(crate) fn brief(
             return Err(BriefError {
                 code: "BUDGET_TOO_SMALL",
                 minimum_bytes,
+                minimum_paths: path_charge::count(&value),
             });
         }
         return Ok(BriefView {
             value,
             omitted_observation_read: None,
+            complete_paths: 0,
         });
     }
     let state = &replay.state;
@@ -709,7 +724,7 @@ fn capped_compact(
     let base = fill(output.clone(), head, usize::MAX, |_| {
         vec![String::new(); 12]
     })
-    .map_or(0, |filled| encoded_len(&filled));
+    .map_or(0, |filled| encoded_len(&filled.value));
     (sections, max_bytes.min(base.saturating_add(room)))
 }
 
@@ -792,8 +807,8 @@ pub(crate) fn fill(
     sections: Vec<Section>,
     max_bytes: usize,
     complete_argv: impl Fn(usize) -> Vec<String>,
-) -> Result<Value, BriefError> {
-    fill_with_corrections(output, sections, max_bytes, None, complete_argv).map(|view| view.value)
+) -> Result<BriefView, BriefError> {
+    fill_with_corrections(output, sections, max_bytes, None, complete_argv)
 }
 
 type CorrectionRead<'a> = dyn Fn(Id, &str) -> Vec<String> + 'a;
@@ -822,6 +837,7 @@ fn fill_with_corrections(
         }
     }
     output["omitted"] = json!(omitted);
+    let mut complete_paths = 0;
     if sections.iter().any(|section| !section.items.is_empty()) {
         let mut complete = output.clone();
         complete["complete_read_argv"] = json!(complete_argv(usize::MAX));
@@ -831,6 +847,7 @@ fn fill_with_corrections(
             }
         }
         let bytes = encoded_len(&complete) + 1 + HISTORICAL_MARGIN;
+        complete_paths = path_charge::count(&complete);
         if correction_read.is_some() {
             // If everything fits, do not charge a recovery command against
             // the room it would take to show the last item.
@@ -845,6 +862,7 @@ fn fill_with_corrections(
                 return Ok(BriefView {
                     value: complete,
                     omitted_observation_read: None,
+                    complete_paths,
                 });
             }
         }
@@ -855,6 +873,7 @@ fn fill_with_corrections(
         return Err(BriefError {
             code: "BUDGET_TOO_SMALL",
             minimum_bytes,
+            minimum_paths: path_charge::count(&output),
         });
     }
     let optional_start = if correction_read.is_some() {
@@ -892,6 +911,7 @@ fn fill_with_corrections(
     Ok(BriefView {
         value: output,
         omitted_observation_read,
+        complete_paths,
     })
 }
 
@@ -1184,17 +1204,19 @@ mod tests {
         };
         let argv = |bytes: usize| vec![bytes.to_string()];
         let output = json!({"omitted":[]});
-        let all = fill(output.clone(), sections(), usize::MAX, argv).unwrap();
+        let all = fill(output.clone(), sections(), usize::MAX, argv)
+            .unwrap()
+            .value;
         assert!(all.get("complete_read_argv").is_none());
         assert_eq!(all["a"].as_array().unwrap().len(), 2);
         assert_eq!(all["omitted"].as_array().unwrap().len(), 1);
-        let error = fill(output.clone(), sections(), 1, argv).unwrap_err();
+        let error = fill(output.clone(), sections(), 1, argv).err().unwrap();
         assert_eq!(error.code, "BUDGET_TOO_SMALL");
         let floor = error.minimum_bytes;
-        let minimum = fill(output.clone(), sections(), floor, argv).unwrap();
+        let minimum = fill(output.clone(), sections(), floor, argv).unwrap().value;
         assert_eq!(encoded_len(&minimum), floor);
         assert_eq!(minimum["omitted_items"]["a"], 2);
-        let one = fill(output, sections(), floor + 250, argv).unwrap();
+        let one = fill(output, sections(), floor + 250, argv).unwrap().value;
         assert_eq!(one["a"].as_array().unwrap().len(), 1);
         assert_eq!(one["omitted_items"]["a"], 1);
         assert_eq!(one["omitted"][0]["omitted"], 1);

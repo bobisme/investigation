@@ -34,11 +34,27 @@ pub(crate) struct Browser {
     child: Child,
     socket: TcpStream,
     next_id: u64,
+    /// Chromium's temporary directory: a killed Chromium leaves files there,
+    /// and this removes them once it has exited.
+    _temporary: tempfile::TempDir,
 }
 
 impl Browser {
     pub(crate) fn launch(chrome: &Path, profile: &Path, width: u32, height: u32) -> Self {
         fs::create_dir_all(profile).unwrap();
+        // Chromium binds a socket up to 55 bytes below its temporary
+        // directory, and a socket path holds at most 107 bytes, so a long
+        // TMPDIR would stop it.
+        let base = std::env::temp_dir();
+        let base = if base.as_os_str().len() <= 50 {
+            base
+        } else {
+            "/tmp".into()
+        };
+        let temporary = tempfile::Builder::new()
+            .prefix("cr-")
+            .tempdir_in(base)
+            .unwrap();
         let child = Command::new(chrome)
             .args([
                 "--headless",
@@ -61,6 +77,7 @@ impl Browser {
             ])
             .arg(format!("--user-data-dir={}", profile.display()))
             .arg("about:blank")
+            .env("TMPDIR", temporary.path())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
@@ -112,6 +129,7 @@ impl Browser {
             child,
             socket,
             next_id: 0,
+            _temporary: temporary,
         }
     }
 

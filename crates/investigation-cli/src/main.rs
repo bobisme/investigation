@@ -49,6 +49,7 @@ mod migrate;
 mod next;
 mod noun_list;
 mod onboard;
+mod path_charge;
 mod question_targeting;
 mod quote_hint;
 mod quote_numbers;
@@ -107,6 +108,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use brief::BriefInputs;
+use path_charge::PathCharge;
 use selection::{
     open_workspace, require_case_agreement, select_actor, workspace_argv, workspace_failure,
 };
@@ -1431,6 +1433,11 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
     let case = selection::select_case(store, global.case.as_deref())?;
     let mut prefix = workspace_argv(store.workspace());
     prefix.extend(["--case".into(), case.to_string()]);
+    // The prefix of every command the budget counts; `prefix` names the real
+    // path for the text and the refusals.
+    let charge = PathCharge::new(store.workspace(), args.max_bytes);
+    let mut charged_prefix = charge.workspace_argv();
+    charged_prefix.extend(["--case".into(), case.to_string()]);
     let orientation = level == brief::BriefLevel::Orientation;
     let retry = brief::follow_up(&prefix, &["brief"]);
     let pinned = snapshot::resolve(store.case(case)?, &args.snapshot, retry)?;
@@ -1449,7 +1456,7 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
     }
     // The default (summary) depth: the case's state, caveats and evidence
     // without the stored record (bn-2c08).
-    let mut argv = prefix.clone();
+    let mut argv = charged_prefix.clone();
     argv.extend(["show".into(), case.to_string()]);
     argv.extend(snapshot::pin_argv(&replay.snapshot));
     argv.extend(["--format".into(), "json".into()]);
@@ -1554,14 +1561,14 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
             &replay.state,
             today.unwrap_or(&replay.state),
             &index,
-            &workspace_argv(store.workspace()),
+            &charge.workspace_argv(),
             &snapshot::pin_argv(&replay.snapshot),
         )
         .into_iter()
         .collect(),
         primary_outcome: primary.map(|record| record.header.id),
         historical: pinned.label(),
-        read_prefix: prefix.clone(),
+        read_prefix: charged_prefix,
         // A brief of the case shows citations at every level (bn-36nm: the
         // compact default keeps each quote once, in its cite line).
         citations: if args.since.is_none() && !orientation {
@@ -1584,23 +1591,26 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
         brief::encoded_len(&json!({"unretained": section}))
     });
     let max_bytes = args.max_bytes.unwrap_or(brief::DEFAULT_MAX_BYTES);
-    let budget = max_bytes.saturating_sub(1 + reserved);
+    let charged = match &unretained {
+        Some(section) if charge.is_default() => {
+            brief::encoded_len(&json!({"unretained": unretained::without_directories(section)}))
+        }
+        _ => reserved,
+    };
+    let budget = max_bytes.saturating_sub(1 + charged);
     let brief::BriefView {
         value: mut view,
-        omitted_observation_read,
+        mut omitted_observation_read,
+        complete_paths,
     } = match &args.since {
         Some(since) => {
             let since = brief_delta::resolve_since(replay, since, &prefix)?;
-            brief_delta::delta(store, replay, today, &since, level, budget, &inputs).map(|value| {
-                brief::BriefView {
-                    value,
-                    omitted_observation_read: None,
-                }
-            })
+            brief_delta::delta(store, replay, today, &since, level, budget, &inputs)
         }
         None => brief::brief(replay, today, &index, level, budget, &inputs),
     }
-    .map_err(|error| {
+    .map_err(|mut error| {
+        error.minimum_bytes = charge.minimum(&error);
         let mut failure =
             Failure::new(ErrorCode::BudgetTooSmall, error.to_string()).at("/max_bytes");
         let minimum = error.minimum_bytes + 1 + reserved;
@@ -1616,10 +1626,10 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
         failure.with_argv(brief::follow_up(&prefix, &tail))
     })?;
     if orientation {
+        charge.restore(&mut view, complete_paths);
         let text = brief::orientation_text(&view);
         return Ok(Output::new(view, text));
     }
-    let mut text = view_text::brief(&view, omitted_observation_read.as_deref());
     // Each record a batch label names shows it beside its ID, so a later
     // batch can write `@o1` without a list kept by hand (bn-164c).
     let mut labels = brief::id_labels(&shortcuts::case_labels(replay));
@@ -1664,6 +1674,13 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
                 }
             }
         }
+    }
+    charge.restore(&mut view, complete_paths);
+    if let Some(argv) = &mut omitted_observation_read {
+        charge.restore_argv(argv);
+    }
+    let mut text = view_text::brief(&view, omitted_observation_read.as_deref());
+    if !labels.is_empty() {
         text = brief::annotate_labels(&text, &labels);
     }
     if let Some(line) = views::cut_titles_line(&view, &prefix, |cut| {

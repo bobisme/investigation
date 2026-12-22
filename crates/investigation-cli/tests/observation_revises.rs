@@ -392,11 +392,9 @@ fn default_compact_brief_recovers_both_limits_when_the_revision_note_only_fits_o
 }
 
 #[test]
-fn default_compact_brief_recovers_an_omitted_observation_with_a_long_workspace_path() {
+fn default_compact_brief_recovers_an_omitted_observation_when_its_command_does_not_fit() {
     let dir = tempfile::tempdir().unwrap();
-    let nested = dir.path().join("long-workspace-path-".repeat(10));
-    std::fs::create_dir(&nested).unwrap();
-    let cwd = nested.as_path();
+    let cwd = dir.path();
     let (_, source) = ledger_case(cwd, "What remains after the benchmark audit?");
     let before = "The initial runs suggested a gain near twelve percent.";
     let before_limit = format!(
@@ -404,7 +402,12 @@ fn default_compact_brief_recovers_an_omitted_observation_with_a_long_workspace_p
         "The initial baseline was not audited. ".repeat(50)
     );
     let after = "The audited comparison isolates the setup difference.";
-    let after_limit = "Only the two original workloads were rerun.";
+    // Long enough that the row fits the compact room and the command that
+    // reads the omitted one does not fit after it.
+    let after_limit = format!(
+        "Only the two original workloads were rerun.{}",
+        " Both kept their setup.".repeat(9)
+    );
     batch(
         cwd,
         &format!(

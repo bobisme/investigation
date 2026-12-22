@@ -1066,9 +1066,9 @@ fn synopsis_omission(brief: &Value) -> (Value, Value) {
 /// The default byte budget of `brief` (`brief --max-bytes`).
 const DEFAULT_BRIEF_BUDGET: usize = 16_384;
 /// The workspace path length the margin is measured with: that of a
-/// default temporary workspace, `/tmp/.tmpXXXXXX/casework`. The brief prints
-/// the workspace path in its commands, so what it needs depends on where the
-/// test runs; measured with this length, the margin is the same everywhere.
+/// default temporary workspace, `/tmp/.tmpXXXXXX/casework`, and what a default
+/// brief counts for each path it prints (bn-297c). With `--max-bytes` the real
+/// path counts, so the margin is measured from there with this length.
 const REFERENCE_ROOT_BYTES: usize = 24;
 /// Bytes of the default budget drill 2's brief must leave beyond what it
 /// needs to keep the outcomes the drill reads.
@@ -1181,9 +1181,8 @@ fn stale_kept_at(
 
 /// The workspace path lengths drill 2 is proven at: 20 bytes through 141,
 /// a 120-byte TMPDIR plus `/.tmpXXXXXX/casework`, every 4 bytes and the
-/// longest. Only the header and the deeper-read command come before the
-/// stale outcome, and both grow with the path, so a path that keeps it at
-/// one length keeps it at every shorter one.
+/// longest. A default brief counts every path as the same length, so what it
+/// keeps is the same at each (bn-297c).
 const PATH_LENGTHS: std::ops::RangeInclusive<usize> = 20..=141;
 const PATH_STEP: usize = 4;
 
@@ -1212,8 +1211,14 @@ fn across_path_lengths(drill: &Drill, subject: &str, untouched: &str, variant: &
         fs::rename(&root, &next).unwrap();
         root = next;
         assert_eq!(root.to_str().unwrap().len(), length);
-        let (code, brief, bytes, stderr) = drill.run_in(&root, &["brief"], None);
+        let (code, brief, _, stderr) = drill.run_in(&root, &["brief"], None);
         assert_eq!(code, Some(0), "{stderr}");
+        let reference = "w".repeat(REFERENCE_ROOT_BYTES);
+        let bytes = brief
+            .to_string()
+            .replace(root.to_str().unwrap(), &reference)
+            .len()
+            + 1;
         assert!(bytes <= DEFAULT_BRIEF_BUDGET, "{variant} {length}: {bytes}");
         assert!(brief.to_string().contains(root.to_str().unwrap()));
         stale_kept_at(drill, &root, &brief, subject, untouched, variant);

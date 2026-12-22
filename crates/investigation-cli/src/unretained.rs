@@ -120,6 +120,22 @@ pub(crate) fn section(workspace: &Workspace, state: &State) -> Option<Value> {
     }))
 }
 
+/// The section with files named without their directory, to measure it by:
+/// with several import roots the listing gives absolute paths, which differ
+/// between machines (bn-297c).
+pub(crate) fn without_directories(section: &Value) -> Value {
+    let mut section = section.clone();
+    for file in section["files"].as_array_mut().into_iter().flatten() {
+        if let Some(name) = file["path"]
+            .as_str()
+            .and_then(|path| path.rsplit('/').next())
+        {
+            file["path"] = json!(name);
+        }
+    }
+    section
+}
+
 /// The text lines of the section.
 pub(crate) fn text(section: &Value) -> String {
     let names: Vec<String> = section["files"]

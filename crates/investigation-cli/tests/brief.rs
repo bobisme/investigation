@@ -12,7 +12,8 @@ use serde_json::{Value, json};
 
 const ACTOR: &str = "agent:brief-test";
 const DEFAULT_BUDGET: usize = 16_384;
-const WORKSPACE_SENTINEL: &str = "<WORKSPACE>";
+/// As long as the fixed length a default brief counts for each path.
+const WORKSPACE_SENTINEL: &str = "<WORKSPACE, 24 bytes...>";
 
 /// Run the binary; return the parsed JSON and the exact stdout byte count.
 fn call(cwd: &Path, args: &[&str], stdin: Option<&Value>, exit: i32) -> (Value, usize) {
@@ -626,7 +627,8 @@ fn the_default_brief_of_a_large_stale_case_stays_within_budget_and_reports_omiss
         .len();
     assert!(affected > 70, "{affected}");
 
-    let (brief, bytes) = work.brief(&[]);
+    let (brief, _) = work.brief(&[]);
+    let bytes = path_independent_envelope_bytes(&brief);
     assert!(bytes <= DEFAULT_BUDGET, "{bytes}");
     assert_eq!(brief["result"], "brief");
     assert_eq!(brief["freshness"]["effective"], "needs_review");
@@ -833,8 +835,8 @@ fn a_compact_brief_of_a_forty_record_case_halves_a_full_traversal_and_keeps_ever
 
     // Depth and budget are orthogonal: deep adds full records when they fit
     // and never displaces the mandatory caveat.
-    let (deep, deep_bytes) = work.brief(&["--level", "deep"]);
-    assert!(deep_bytes <= DEFAULT_BUDGET);
+    let (deep, _) = work.brief(&["--level", "deep"]);
+    assert!(path_independent_envelope_bytes(&deep) <= DEFAULT_BUDGET);
     assert_eq!(deep["material_caveat"], compact["material_caveat"]);
     assert_eq!(
         omitted(&deep, "full_outcomes").unwrap()["total"],
@@ -899,8 +901,8 @@ fn a_delta_since_a_transaction_reports_the_retraction_and_the_newly_stale_record
             "revision_reason":"The capture recorded the wrong environment."}),
     )]);
     let observation_ids = work.observations(1);
-    let (delta, bytes) = work.brief(&["--since", &since]);
-    assert!(bytes <= DEFAULT_BUDGET);
+    let (delta, _) = work.brief(&["--since", &since]);
+    assert!(path_independent_envelope_bytes(&delta) <= DEFAULT_BUDGET);
     assert_eq!(delta["since"]["transaction_id"], since.as_str());
     assert_eq!(delta["since"]["snapshot"], checkpoint["snapshot"]);
     assert_eq!(delta["transactions"], 2);

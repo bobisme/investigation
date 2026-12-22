@@ -179,6 +179,7 @@ mod verification_artifact_reads;
 mod walkthroughs;
 mod web;
 mod workspace_archive;
+mod workspace_path_length;
 
 #[test]
 fn every_test_file_is_a_module() {

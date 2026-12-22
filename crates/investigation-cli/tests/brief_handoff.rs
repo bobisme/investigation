@@ -201,7 +201,7 @@ fn a_source_add_receipt_names_the_handoff_from_the_snapshot_before_it() {
     assert!(
         text.lines()
             .filter(|l| l.starts_with("Handoff:"))
-            .all(|l| l.len() < 260)
+            .all(|l| l.replace(root.to_str().unwrap(), "WORKSPACE").len() < 260)
     );
 
     fs::write(root.join("c.log"), "third 1\n").unwrap();

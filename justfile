@@ -166,9 +166,9 @@ acceptance *options:
 
 # The CI steps `just check` leaves out because each takes minutes: the offline job, the
 # install block of docs/quickstart.md, the minimum Rust version and the Milestone B proof
-# (of the committed tree; its report stays in target/milestone-b.json). Keep TMPDIR to 15
-# characters or fewer: a long workspace path uses up the size limit of compact `brief`, and
-# two tests then fail.
+# (of the committed tree; its report stays in target/milestone-b.json). Keep TMPDIR to 70
+# characters or fewer (84 for `check`): the release-trial harness puts a Unix socket below
+# it, and a socket path holds at most 107 bytes.
 check-slow: offline
     #!/usr/bin/env bash
     set -euo pipefail

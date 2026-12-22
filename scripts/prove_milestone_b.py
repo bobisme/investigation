@@ -113,8 +113,8 @@ class Proof:
         version = subprocess.run([openssl, "version"], capture_output=True, text=True).stdout.strip() if openssl else None
         self.path_record = {"programs": ["python3", "openssl"] if openssl else ["python3"],
                             "openssl": version or "absent: the release-trial self-test cannot seal"}
-        # Short names on purpose: compact `brief` has a size limit that its commands' workspace
-        # paths count towards, and two tests fail once TMPDIR is longer than 29 characters.
+        # Short names on purpose: the release-trial harness binds a Unix socket below TMPDIR, and
+        # a socket path holds at most 107 bytes.
         for name in ("home", "t"):
             (scratch / name).mkdir()
         self.env = {"PATH": str(pathbin), "HOME": str(scratch / "home"), "TMPDIR": str(scratch / "t"),

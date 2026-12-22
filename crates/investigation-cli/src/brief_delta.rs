@@ -25,7 +25,7 @@ use investigation_store::{Store, journal::CaseReplay};
 use serde_json::{Value, json};
 
 use crate::{
-    brief::{BriefError, BriefInputs, BriefLevel, Caps, Section, fill, follow_up},
+    brief::{BriefError, BriefInputs, BriefLevel, BriefView, Caps, Section, fill, follow_up},
     snapshot::pin_argv,
     views::{self, ViewDepth, project_record},
 };
@@ -187,7 +187,7 @@ pub(crate) fn delta(
     level: BriefLevel,
     max_bytes: usize,
     inputs: &BriefInputs,
-) -> Result<Value, BriefError> {
+) -> Result<BriefView, BriefError> {
     let before = &since.before;
     let start = before.snapshot.sequence;
     let case = replay
