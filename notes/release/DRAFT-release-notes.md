@@ -1,11 +1,12 @@
 # investigation 0.1.0: release notes (DRAFT)
 
-**This is a draft written at main `9e1aec0e` (2026-11-24). It is not a release and approves nothing.** The definition-of-done audit (REL.01a, [gap audit](2026-11-24-gap-audit.md)) recorded the verdict **not approved** on a binary built from `8093f95f`. Milestone C (bn-3q2) is open, so this build is not yet the release plan §19.3 approves for consequential investigations. REL.03 (bn-3kac) stays open: its final release notes add the built artifacts, their checksums and the audited commit.
+**This is a draft written at main `9e1aec0e` (2026-11-24). It is not a release and approves nothing.** The definition-of-done audit (REL.01a, gap audit) recorded the verdict **not approved** on a binary built from `8093f95f`. Milestone C (bn-3q2) is open, so this build is not yet the release plan §19.3 approves for consequential investigations. REL.03 (bn-3kac) stays open: its final release notes add the built artifacts, their checksums and the audited commit.
 
 How to read this draft:
 
-- Each item names its evidence: a test (`crate/test_file.rs::test_name`), a `just` target, a script, or a committed report. Bracketed IDs such as [P2] are rows of the gap audit ([table](2026-11-24-gap-audit.md), [JSON](2026-11-24-gap-audit.json)), and they keep the status that audit recorded.
+- Each item names its evidence: a test (`crate/test_file.rs::test_name`), a `just` target, a script, or a committed report. Bracketed IDs such as [P2] are rows of the gap audit, and they keep the status that audit recorded.
 - "Demonstrated" means the named check passed on the audited binary or on a later main. It does not mean the guarantee holds outside what that check covers.
+- The gap audit, the Milestone B proof report, the package and smoke reports and the benchmark reports cited here were removed from the tree on 2026-12-28 (bn-1dfs). They are in the git history at `8380cf37`, under `notes/release/` and `notes/bench/`. So are the A-gate pilot, the first-use study and the release trial (`docs/`, `training/`).
 - Where an audit row is open or limited and a later merge changed its evidence, the item says so. The audit has not been re-run since.
 
 ## Since the audit
@@ -15,14 +16,14 @@ These merged after the audited binary (`8093f95f`):
 - `76f3ba3b` (bn-f97f) adds `investigation archive restore --resume` and `investigation archive fork --resume`, to finish an interrupted restore. `restore_kill.rs` SIGKILLs a real restore process at every step. `repair journal` accepts two more witnesses, a fork's inherited head and `--archive DIR`. The v0-alpha layout is pinned by a historical fixture (`fixtures/historical/v0-alpha-2026-11-22`).
 - `5f29e583` (bn-3dy5): the document checks read the documents embedded when the test binary was built. The flake behind [G1] and [G11] was a newer document paired with an older binary.
 - `f34cab6e` (bn-1wre, finding F1): a stale live outcome now ranks right behind the leading one, so a tight brief budget cuts current outcomes first. Drill 2 passes at every workspace path length from 20 to 141 bytes.
-- `9e1aec0e` (bn-1znz, finding F2): the Milestone B proof is green again ([report](2026-11-24-milestone-b-proof.json), run on `47770e26`): 16/16 steps, and 1,477 of 1,477 tests in a cleared environment without network. Its neutrality scan is now `just neutrality`, part of `just check`.
+- `9e1aec0e` (bn-1znz, finding F2): the Milestone B proof is green again (report, run on `47770e26`): 16/16 steps, and 1,477 of 1,477 tests in a cleared environment without network. Its neutrality scan is now `just neutrality`, part of `just check`.
 - bn-2ter ([ADR 0043](../../docs/adr/0043-remove-the-markdown-vault-projection.md)) removes the Markdown vault projection: the `vault` commands, `vault obsidian-setup` and `export --kind review-vault`. `investigation web` and `export --kind web` are the human surface. The vault items below are kept as the audit recorded them and no longer describe this build; audit rows [V1]-[V11], [V14] and [V15] lapse with the feature.
 
 ## Demonstrated
 
 ### One core for four kinds of case
 
-- **Debugging, performance, source research and architecture choice run on one store and CLI**, with no hypotheses forced on a choice. Evidence: scenarios A-D in the [Milestone B proof](2026-11-24-milestone-b-proof.json); `scripts/scenario_c_proof.py` (an evaluate case with no hypotheses, inquiries or conclusions). Audit rows [B8], [B17], [X1], [X2].
+- **Debugging, performance, source research and architecture choice run on one store and CLI**, with no hypotheses forced on a choice. Evidence: scenarios A-D in the Milestone B proof; `scripts/scenario_c_proof.py` (an evaluate case with no hypotheses, inquiries or conclusions). Audit rows [B8], [B17], [X1], [X2].
 - **Evidence is not a verdict, and an invalid experiment is not a negative result.** A producer's claimed pass promotes nothing. A failed or blocked Run cannot support absence. Zero difference under a broken instrument is inconclusive. Evidence:
   - `investigation-store/tests/producer_run.rs::exit_code_zero_and_a_reported_pass_set_no_validity_and_promote_nothing`;
   - `milestone_b_gaps_explanatory.rs::x14_a_failed_or_blocked_run_is_not_negative_evidence_through_the_cli`;
@@ -72,13 +73,13 @@ These merged after the audited binary (`8093f95f`):
 
 ### Gaps, challenge reviews and retrospectives
 
-- **`investigation gaps list` is the complete, unranked gap inventory behind `investigation next`.** `investigation gaps audit` finds seeded structural gaps and never claims completeness. Evidence: `frontier.rs::frontier_is_the_complete_unranked_inventory_behind_next`; `blindspots.rs::audits_are_bounded_deterministic_pinned_and_schema_valid`; `just acceptance` (blindspot calibration: 26 of 26 seeded gaps detected, 0 completeness claims, [report](2026-11-24-gap-audit/acceptance-report.json)). Rows [Y20]-[Y25], [C10], [B6].
+- **`investigation gaps list` is the complete, unranked gap inventory behind `investigation next`.** `investigation gaps audit` finds seeded structural gaps and never claims completeness. Evidence: `frontier.rs::frontier_is_the_complete_unranked_inventory_behind_next`; `blindspots.rs::audits_are_bounded_deterministic_pinned_and_schema_valid`; `just acceptance` (blindspot calibration: 26 of 26 seeded gaps detected, 0 completeness claims, report). Rows [Y20]-[Y25], [C10], [B6].
 - **A material case cannot close without a Retrospective; the refusal carries its repair.** Lessons never change method packs, prompts or policy on their own. Restricted lessons are not revealed across cases or in public exports. Evidence: `drill_closure.rs::a_material_close_is_refused_with_a_repair_that_leads_to_one_idempotent_batch`; `drill_lesson_transfer.rs`; `lessons.rs`. Rows [Y26]-[Y28].
 
 ### Recording external work
 
 - **One neutral `producer-run.v1` envelope records a synthetic benchmark, a file-analysis report, a simulation and a test run.** Begin, append, attach and finalize retry idempotently. An interrupted or failed producer keeps its partial outputs, its exact error and an `unknown` effect status. Evidence: `producer_kinds.rs::four_producer_kinds_record_through_one_envelope_and_differ_only_in_data`; `investigation-recording/tests/recover.rs`; `finalize.rs`; `late.rs`. Rows [N1]-[N9].
-- **Conformance: the reference, Python and Rust producers each pass 20 of 20 cases, and 40 of 40 normalized states equal the reference.** A non-idempotent producer fails the suite. Evidence: `scripts/run-conformance.py`; `conformance.rs`; the [Milestone B proof](2026-11-24-milestone-b-proof.json). Rows [N3], [N4], [G7]. The generic producers are the project's own examples.
+- **Conformance: the reference, Python and Rust producers each pass 20 of 20 cases, and 40 of 40 normalized states equal the reference.** A non-idempotent producer fails the suite. Evidence: `scripts/run-conformance.py`; `conformance.rs`; the Milestone B proof. Rows [N3], [N4], [G7]. The generic producers are the project's own examples.
 - **Method packs are declarative.** A third-party pack can add a card and typed fields. Hostile packs are refused at adoption. A missing pack never blocks recording, inspection or export. Evidence: `pack_extensions.rs`; `method_pack_safety.rs::hostile_packs_are_refused_at_adoption_and_change_nothing`; `pack_policy.rs`. Rows [N11]-[N14], [B14].
 
 ### Write safety and integrity
@@ -115,12 +116,12 @@ These merged after the audited binary (`8093f95f`):
 ### Neutral, offline core
 
 - **The shipped crates import no named producer and start no process or socket.** No named tool or security concept is required by default help, the schemas or a fresh workspace. Evidence:
-  - `scripts/check-producer-imports.py` ([report](2026-11-24-gap-audit/producer-imports.json));
+  - `scripts/check-producer-imports.py` (report);
   - `scripts/check-boundaries.py` (`just boundaries`);
   - `scripts/check-neutrality.py` (`just neutrality`), which reports its plan-cited allowance, the plan's "completeness and security guarantees" phrase. The audited binary had a second, the `obsidian` subcommand line, which ADR 0043 removed.
 
   Rows [G7], [B2], [B3], [C12]. The audit recorded [X3] as open (F2); it is green since `9e1aec0e`.
-- **The whole test suite passes offline, in a cleared environment with only `python3` and `openssl` on `PATH`.** `openssl` seals the release-trial bundle. Evidence: [Milestone B proof](2026-11-24-milestone-b-proof.json); the CI offline job. The audit recorded [N10] as limited (F1, F2); it is green since `9e1aec0e`.
+- **The whole test suite passes offline, in a cleared environment with only `python3` and `openssl` on `PATH`.** `openssl` was needed for the release-trial bundle, whose tests were removed on 2026-12-28 (bn-1dfs). Evidence: Milestone B proof; the CI offline job. The audit recorded [N10] as limited (F1, F2); it is green since `9e1aec0e`.
 
 ### Documentation and package
 
@@ -130,7 +131,7 @@ These merged after the audited binary (`8093f95f`):
   - The install never replaces an unrelated `inv`.
   - A smoke test ran 14 documented commands in a clean root without network.
 
-  Evidence: `just package`, `just smoke-package`; reports for `8093f95f` in [the audit folder](2026-11-24-gap-audit/) (`package-report.json`, `smoke-report.json`). Versions, toolchain and filesystems: [support matrix](../../docs/support-matrix.md) [G6].
+  Evidence: `just package`, `just smoke-package`; reports for `8093f95f` in the audit folder (`package-report.json`, `smoke-report.json`). Versions, toolchain and filesystems: [support matrix](../../docs/support-matrix.md) [G6].
 
 ## Limited
 
@@ -167,15 +168,15 @@ Each of these works within the stated limit and no further.
   - The derived-title leak the audit names (bn-31an) is closed, with `export_policy.rs::a_withheld_option_title_never_reaches_a_report_through_a_decision_title`.
   - Whether public copies may show revision counts, and supersession by a withheld decision, awaits the owner (bn-3aa9, bn-266b).
   - The CLI leak matrix runs at head only.
-- **Agent evidence is development evidence, not the release trial.**
-  - The [A-gate pilot](../../docs/a-gate.md) met its directional rule: successor accuracy was 64.2% with notes and 76.7% with the CLI, and false promotions tied at 2 of 48 per arm.
-  - The [first-use study](../../docs/first-use.md) is a development check on 6 cases with one run per cell; in its own words, "differences of one or two assignments are noise". Its help-only arm missed preregistered target 1, with 4/12 and 5/12 receipts within three calls against at least 6. The re-measure is bn-gef3.
-  - The deterministic halves of [C2], [C5], [C7], [C9] and [C11] pass in `just acceptance`. Their agent counts need the trial.
+- **Agent evidence is development evidence and one sealed trial that withheld its verdict.** No improvement over plain notes is claimed.
+  - The A-gate pilot met its directional rule: successor accuracy was 64.2% with notes and 76.7% with the CLI, and false promotions tied at 2 of 48 per arm.
+  - The first-use study is a development check on 6 cases with one run per cell; in its own words, "differences of one or two assignments are noise". Its help-only arm missed preregistered target 1, with 4/12 and 5/12 receipts within three calls against at least 6. The re-measure is bn-gef3.
+  - The deterministic halves of [C2], [C5], [C7], [C9] and [C11] pass in `just acceptance`. Their agent counts need an agent trial, which no release waits for (2026-12-28).
   - Scenarios 1-10 [C1] are scripted rehearsals on this binary.
 - **Performance: plan §10.5 latency targets are missed.**
-  - The [2026-11-23 baseline](../bench/2026-11-23-baseline.json) missed 8, for example the large `brief` at 17,617 ms p95 against 250 ms.
+  - The 2026-11-23 baseline missed 8, for example the large `brief` at 17,617 ms p95 against 250 ms.
   - W08.19 later brought the large brief to about 2.1 s, and PERF.10 brought an unchanged 650-case render to about 2 s.
-  - The [2026-11-24 re-measure](../bench/2026-11-24-baseline.json) with bn-9muo meets both mutation targets (large `record` 102 ms p95). Large `next` and `frontier` reads are at about 250 ms. The large `brief` is at 533 ms, and the sparse-choice reads are at 306 to 370 ms. The [alternating A/B](../bench/2026-11-24-ab.json) compares main and bn-9muo at one load. The remaining profile is in [milestone-b.md](../../docs/milestone-b.md) item 7.
+  - The 2026-11-24 re-measure with bn-9muo meets both mutation targets (large `record` 102 ms p95). Large `next` and `frontier` reads are at about 250 ms. The large `brief` is at 533 ms, and the sparse-choice reads are at 306 to 370 ms. The alternating A/B compares main and bn-9muo at one load. The remaining profile is in [milestone-b.md](../../docs/milestone-b.md) item 7.
 - **Documentation execution [G1]:** most documented commands are parsed against the command tree, not executed. Only the quickstarts, walkthroughs, agent page, help examples and the package smoke run execute.
 - **Measurement [X30]:** only open- versus closed-loop load and intended-send timing are compared. Other load differences show only through workload identity.
 - **Record-mode closure [B7]:** a record case with a failed or invalid Run needs a Retrospective. This is stricter than one reading of plan §17.7, and it is kept pending the owner ([dispositions](../../docs/milestone-b.md#reviewer-dispositions)).
@@ -188,7 +189,7 @@ Each of these works within the stated limit and no further.
 
 These audit rows are open, and nothing in this build claims them.
 
-- **The sealed, paired release trial** [C0], [C3], [C4], [C8], [B18]: no sealed run exists. The trial-task instances must be authored by a non-builder and sealed by the owner (bn-1jpq). The run (bn-1ktn) and the analysis under the preregistered rule (bn-2lvt) follow ([preregistration](../../docs/release-trial.md)).
+- **That agents answer better with the CLI than with plain notes** [C0], [C3], [C4], [C8], [B18]. One sealed, paired trial ran after this draft was written, on release candidate 0.1.0-038d6b1f, and withheld its verdict: +2.3 pp accuracy, 95% interval [−1.4, +6.1], where the rule needed +10 pp at the lower end; wall time was 1.254 times that with notes, where the rule allowed 1.25. The owner dropped the trial as a release requirement on 2026-12-28 (bn-1dfs).
 - **The human experience gate** [H1]-[H10], [G8]: no session with a reviewer who did not create the case is recorded (bn-3ijp).
 - **A dogfooded real investigation** [G10] (bn-6n1p).
 - **The Milestone C gates as a whole** [G5] (bn-3q2), and **these release notes** [G12] (bn-3kac): this draft is the start of that row, not its completion.

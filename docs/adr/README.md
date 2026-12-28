@@ -1,5 +1,7 @@
 # Architecture decisions
 
+An accepted decision keeps its text. Some link to files removed on 2026-12-28 (bn-1dfs): `prototypes/`, `notes/dogfood/2026-11-24-perf08.md`, `docs/a-gate.md`, `docs/first-use.md`, `docs/release-trial.md`, and the trial material under `training/`. Those are in the git history at `8380cf37`.
+
 | ID | Decision |
 | --- | --- |
 | [0001](0001-canonical-journal.md) | Canonical event encoding, hashes, and durable publication |

@@ -2,6 +2,8 @@
 
 Accepted with bn-13ul; 2026-11-27 (owner). Supersedes, once the human gate passes with it, the human-reading role of the vault in ADR 0004 (Vault), ADR 0009, ADR 0012 and ADR 0019. [Prototype](../../prototypes/case-viewer/README.md) · [Data gaps](../../prototypes/case-viewer/DATA-GAPS.md) · [Gate protocol](../../training/human-gate/protocol.md) · [Deferred](../deferred.md)
 
+**Note (2026-12-28, bn-1dfs).** Both prototypes are removed from the tree, `prototypes/gpui-spike/` included. They are in the git history at `8380cf37`. The sealed trial (bn-1ktn) that waits on the human gate below is no longer a release requirement.
+
 **Problem.** In human gate session 1 (bn-3ijp, 2026-11-26) the owner read two cases in the generated Obsidian vault. They passed 3 of 10 tasks, gave up on 3, and stopped after the first case: "it's so hard to read this stuff and figure out what's what". They also said that nothing a person reads needs to be editable, and editing is what Obsidian is for. Over ten rounds (bn-127j) a read-only HTML prototype, built only from the RC's JSON reads, reached a layout that the owner accepted: a sidebar, one record per screen, a summary in three groups (the answer, how far to trust it, what is still open), status in words, and a comparison grid for decisions. Building it found 34 gaps where the product does not record or return what a person needs. The prototype is a Python generator that writes one static file per case. People cannot run it, and it does not change while an agent works on the case.
 
 **Decision.**

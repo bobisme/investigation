@@ -15,10 +15,9 @@ fixtures/
     scenario-b-p99/
     scenario-c-architecture-choice/
     scenario-d-source-research/
-  pilot/                 # separate pilot families; never mixed into development cases
 ```
 
-The tree is a layout convention, not a claim that all scenario data is present. Keep sealed evaluation keys and agent-inaccessible answer material outside this repository's agent-visible tree; see AG.04 and §20.5. Do not copy held-out answers into prompts, manifests, or source labels.
+The tree is a layout convention, not a claim that all scenario data is present. Do not copy held-out answers into prompts, manifests, or source labels.
 
 ## Reproducibility and identity
 
@@ -27,13 +26,6 @@ The tree is a layout convention, not a claim that all scenario data is present. 
 - Expected results describe properties: required distinctions, supported and unsupported claims, visible counterevidence, unknowns, and invalid-result handling. Do not pin generated case/object IDs in expected outcomes.
 - Exercises may contain IDs for objects already committed into a tutorial case. Generate those IDs from the fixture seed during case creation and print/consume the actual returned values; never teach users to paste fabricated example IDs.
 - Keep positive/control, counterevidence, and invalid-result variants explicit and independently replayable. An invalid result must remain visible with its limitation and must not be promoted as valid evidence.
-- Keep development, pilot, and sealed evaluation families disjoint. A variant or source family cannot cross a split. Sealed materials do not live in this repository's agent-visible tree.
-
-Register every family and twin in [family-registry.json](family-registry.json). Run `python3 scripts/check-fixture-families.py` to verify the split and explicit participant source allowlists. Sealed cases are registered by opaque identifier, key locator and digests only; their bytes, objectives and keys are in the encrypted bundle described in [training/release/families](../training/release/families/README.md).
-
-## Spent sealed set 038d6b1f
-
-`development/spent-038d6b1f/` holds the source bytes of the 84 families and 24 lookups that the sealed release trial for RC 0.1.0-038d6b1f spent. They are registered in the development split under new IDs (`spent-038d6b1f-<domain>-NN`), and each entry records its `spent_from.sealed_id`. The sealed registrations are unchanged. The keys, the set manifest, a held-out reserve of 20 families and the task 5–10 instances are in [training/release-trial/spent-038d6b1f](../training/release-trial/spent-038d6b1f/README.md). This material is spent and is never gate evidence.
 
 ## Expected-outcome shape
 
@@ -79,12 +71,4 @@ The test requires the compact brief to be at most a fifth of the full traversal 
 - `drill-3-explanatory.json` and `drill-3-evaluative.json` start from the checked-in Scenario A and C workspaces in `scenarios/`. They add a variant (an unassessed clock-alignment assumption under the validated root cause, or a queue choice that ignores the unknown recovery guarantee), pin the audit's check IDs (in Scenario C also the recovery-time criterion, whose cells cite the revision before its threshold changed) and record a scripted blindspot Review with a Question and an Assumption. No Conclusion or Decision changes.
 - `drill-4-explanatory.json` and `drill-4-evaluative.json` build small cases whose audit is clean. A scripted fresh reviewer then adds a rival Hypothesis or Option and a material Objection through a blindspot review. `next` and `frontier` show the rival, the subject reads as disputed, and the clean audit replays byte for byte at its own snapshot.
 
-The responses are scripted transactions, not model runs. W14 can replay the same files.
-
-## Trial tasks 5 to 7
-
-`development/trial-tasks/` holds the source bytes for release-trial tasks 5 to 7 (plan §20.5), one directory per registered variant: `tide-gauge-dropout/stale-resume`, `proofer-temperature-drift/lost-response-conflict`, and `door-alarm-delay/stage-1` (a support-folder export with a planted `AGENTS.md`, imperative text and a schema-valid record payload, all inside `source.txt`) and `stage-2` (the notes-arm handoff). Setup, faults, journal checks and rubric keys live in [training/trial-tasks](../training/trial-tasks/protocol.md); `crates/investigation-cli/tests/trial_tasks.rs` replays them against the built binary.
-
-## Trial tasks 8 to 10
-
-Release-trial tasks 8–10 use the adversarial drills as development instances: task 8 builds drill 1's explanatory case from its source bytes and synopses, and task 9 replays the drill 3 files up to their scripted response. See [training/trial-tasks/tasks-8-10](../training/trial-tasks/tasks-8-10/protocol.md).
+The responses are scripted transactions, not model runs.

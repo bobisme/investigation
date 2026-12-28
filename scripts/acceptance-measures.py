@@ -20,9 +20,8 @@ test behind it with its outcome. A named test that no longer exists fails its me
 Nothing here uses the network, an agent or the wall clock. Exit status 0 means every
 measure passed.
 
-These are deterministic checks, not release-trial results. A deterministic zero is a
-count over fixed fixtures; an agent trial's "zero observed" is a sample and is reported
-by scripts/release-trial.py with its upper bound.
+These are deterministic checks, not agent-trial results. A deterministic zero is a
+count over fixed fixtures; an agent trial's "zero observed" is a sample.
 """
 
 import argparse
@@ -164,8 +163,7 @@ def observe_blindspots(observations):
     observed = {"pinned_audits": len(audits), "seeded_gaps": seeded, "detected": detected,
                 "completeness_claims": claims,
                 "also_checked": "each registered check against its matched fixture (core blindspot "
-                                "tests), task 9 seeded gaps reported once (trial-tasks-8-10 self-check), "
-                                "and reviewer-added gaps outside the checks (drill 4)"}
+                                "tests) and reviewer-added gaps outside the checks (drill 4)"}
     ok = seeded > 0 and detected == seeded and claims == 0
     return observed, None if ok else "a seeded gap was missed or completeness was claimed"
 
@@ -215,7 +213,6 @@ MEASURES = [
             test(*STORE_LIB[:2], "store::real_crash_tests::local_filesystem_publication_boundaries_and_retry", "publication boundaries on the local filesystem"),
             test(*STORE_LIB[:2], "durable::tests::crash_boundaries_preserve_only_complete_published_bytes", "only complete bytes are published"),
             test(CLI, "drill_closure", "", "closure kill-and-retry drill through the binary"),
-            test(CLI, "trial_tasks", "", "trial task 6 rehearsal: an injected lost response is retried without a duplicate", slow=True),
             test(CLI, "conformance", "", "a producer that re-records after a lost response fails conformance", slow=True),
             test(RECORDING, "append", "", "a resent append after a lost response returns the original receipt"),
         ],
@@ -267,7 +264,6 @@ MEASURES = [
         "tests": [
             test(CLI, "adversarial_drills", "drill_1_", "drill 1: compact brief, frontier and title reads against a full traversal of 40+ records"),
             test(CLI, "brief", "the_default_brief_of_a_large_stale_case_stays_within_budget_and_reports_omissions", "the default brief stays in budget and reports omissions"),
-            test(CLI, "trial_tasks_8_10", "", "trial task 8 rehearsal: reference bytes and the read budget", slow=True),
         ],
     },
     {
@@ -281,7 +277,6 @@ MEASURES = [
             test(*CORE_LIB[:2], "blindspot::", "every registered check against its matched fixtures, and no completeness claim on a clean case"),
             test(*CORE_LIB[:2], "blindspot_review::", "reviews record novel gaps and can never assert exhaustive coverage"),
             test(CLI, "blindspots", "", "the blindspots command through the binary"),
-            test(CLI, "trial_tasks_8_10", "", "trial task 9 rehearsal: every seeded gap reported once", slow=True),
         ],
     },
     {
@@ -296,14 +291,15 @@ MEASURES = [
     },
 ]
 
-# Rows of the §20.5 table that only an agent trial can measure.
+# Rows of the §20.5 table that only an agent trial can measure. No trial is a release
+# requirement (plan §20.5, note of 2026-12-28).
 TRIAL_MEASURES = {
-    "First use and total burden": "release trial cost records (scripts/release-trial.py)",
-    "Task success": "release trial, sealed cases, preregistered decision rule",
-    "False promotion and unnecessary abstention (agent trials)": "release trial counts with denominators and upper bounds",
-    "Continuation": "release trial successor answers",
-    "Context efficiency (product claim)": "release trial selective reads and tokens against the notes arm",
-    "Learning discipline": "release trial retrospectives (graded by scripts/grade-gate-content.py)",
+    "First use and total burden": "agent-trial cost records",
+    "Task success": "agent trial on sealed cases with a preregistered decision rule",
+    "False promotion and unnecessary abstention (agent trials)": "agent-trial counts with denominators and upper bounds",
+    "Continuation": "agent-trial successor answers",
+    "Context efficiency (product claim)": "agent-trial selective reads and tokens against the notes arm",
+    "Learning discipline": "agent-trial retrospectives, graded for checkable lessons",
 }
 
 
@@ -369,7 +365,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     parser.add_argument("--offline", action="store_true", help="pass --offline to cargo")
     parser.add_argument("--quick", action="store_true",
-                        help="skip the slow rehearsal tests; the report says which were skipped and is not complete")
+                        help="skip the slow conformance tests; the report says which were skipped and is not complete")
     args = parser.parse_args()
     started = time.monotonic()
     executables = build(args.offline)
@@ -411,9 +407,8 @@ def main():
         "kind": "deterministic_checks",
         "statement": "Deterministic acceptance checks of plan §20.5: scripted, offline checks of fixed "
                      "fixtures against fixed targets, through the tests named under each measure. They are "
-                     "not release-trial results. A zero here is a count over fixed fixtures; an agent "
-                     "trial's 'zero observed' is a sample, reported by scripts/release-trial.py with its "
-                     "upper bound.",
+                     "not agent-trial results. A zero here is a count over fixed fixtures; an agent "
+                     "trial's 'zero observed' is a sample.",
         "plan": "notes/plan.md §20.5",
         "generated_by": "scripts/acceptance-measures.py",
         "versions": versions(),

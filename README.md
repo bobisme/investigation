@@ -2,7 +2,7 @@
 
 ![Investigation — Trace conclusions back to their sources. A hooded investigator aligns a carved stone fragment with its matching broken edge above a gorge.](docs/investigation.webp)
 
-**Status.** The A-gate pilot met its decision rule: with the CLI available, successor accuracy was 76.7% against 64.2% with Markdown notes. [Pilot results](docs/a-gate.md). The first sealed release trial, of release candidate 0.1.0-038d6b1f on 84 held-out families with two hosted models, withheld its verdict. Accuracy with the CLI minus accuracy with notes was +2.3 pp, 95% interval [−1.4, +6.1]; the rule needed the lower end at +10 pp. Wall time with the CLI was 1.254 times that with notes; the rule allows 1.25. [Trial result](training/release-trial/results-038d6b1f/README.md). Development since then has cut the cost of recording, with batch writes, quotes taken by line number and a compact brief, measured on spent families only. No improvement claim is made until a new sealed trial runs. The command and response contracts are frozen at v1. [v1 contracts](docs/schema-v1.md)
+**Status.** No claim is made that agents answer better with the CLI than with plain notes. The one sealed trial, of release candidate 0.1.0-038d6b1f on 84 held-out families with two hosted models, withheld its verdict. Accuracy with the CLI minus accuracy with notes was +2.3 pp, 95% interval [−1.4, +6.1]; the rule needed the lower end at +10 pp. Wall time with the CLI was 1.254 times that with notes; the rule allowed 1.25. An earlier six-family pilot had favoured the CLI, 76.7% against 64.2%. Development since then has cut the cost of recording, with batch writes, quotes taken by line number and a compact brief. A sealed trial is no longer a release requirement (2026-12-28); the trial harness and its results are in the git history at `8380cf37`. The command and response contracts are frozen at v1. [v1 contracts](docs/schema-v1.md)
 
 `investigation` is an offline workbench for questions that need multiple observations, competing explanations or options, and a handoff. It retains original bytes, binds observations to selectors, and records attributed claims, comparisons, reviews, objections, and retrospectives. A successor can trace a finding to the exact revisions and select the next useful observation from the committed case.
 
@@ -134,6 +134,3 @@ The [Milestone B record](docs/milestone-b.md) lists the plan items with the test
 | [`docs/deferred.md`](docs/deferred.md) | Deferred features and revisit conditions |
 | [`docs/support-matrix.md`](docs/support-matrix.md) | Filesystem support, durability tests, and recovery limits |
 | [`notes/plan.md`](notes/plan.md) | Implementation specification, review dispositions, and acceptance gates |
-| [`training/release-trial/`](training/release-trial/) | Release-trial protocol, the development loop, experiment logs and sealed-trial results |
-
-The release trial's preregistration fixes the outcome, burden limit and sample size before sealed cases are opened; the next sealed trial needs a new preregistration. [Release trial](docs/release-trial.md)

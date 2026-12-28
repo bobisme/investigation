@@ -38,9 +38,7 @@ use checked-in fixtures and temporary workspaces.
 CI is one job that runs `just check` on each push and pull request. `just
 check-slow` runs the two release checks it leaves out, the documented install
 and the minimum Rust version; `.github/workflows/release.yml` runs it by hand
-and on version tags. Keep the `TMPDIR` of `just check` to 84 characters or
-fewer: the release-trial harness puts a Unix socket below it, and a socket path
-holds at most 107 bytes.
+and on version tags.
 
 `fixtures/scenarios/` holds the Scenario A, B, C and D workspaces. Tests read
 them and never write them. `python3 scripts/scenario-fixtures.py
@@ -169,10 +167,15 @@ in `crates/investigation-cli/tests/acceptance_measures.rs`, with
 `INV_ACCEPTANCE_OBSERVATIONS` set so they record what they measured, and writes
 `target/acceptance/deterministic-report.json`: per measure the target, the
 observed value, pass or fail and every test with its outcome. The report labels
-itself as deterministic checks; agent-trial results come from
-`scripts/release-trial.py`. Its tests also run in `just check`; CI does not run
-the script itself. It takes about 40 seconds after a build (`--quick` skips the
-slow trial-task rehearsals and takes under 10).
+itself as deterministic checks, not agent-trial results. Its tests also run in
+`just check`; CI does not run the script itself. `--quick` skips the slow
+producer conformance tests.
+
+The cold-agent trials (the A-gate pilot, the first-use study and the release
+trial) are no longer in this repository, and no release waits for one (plan
+§20.5, note of 2026-12-28). Their harness, task sets, sealed bundles and
+results are in the git history at `8380cf37`, and in a local archive
+repository named `investigation-trials`.
 
 The plan §12.5 vault load test (`just load-test`) was removed with the vault projection ([ADR 0043](adr/0043-remove-the-markdown-vault-projection.md)).
 

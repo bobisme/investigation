@@ -1,6 +1,6 @@
 //! Text rules the prototype wrote as regular expressions and string slices,
 //! ported without a regex dependency. Each one names the prototype function
-//! it ports (prototypes/case-viewer/generate.py).
+//! it ports; the prototype is in the git history.
 
 fn word_char(character: char) -> bool {
     character.is_alphanumeric() || character == '_'

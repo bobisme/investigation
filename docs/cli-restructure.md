@@ -1,5 +1,8 @@
 # CLI restructure (bn-3dri)
 
+Note (2026-12-28, bn-1dfs): the change has landed. The trial, A-gate and first-use scripts, tests
+and logs this spec names were later removed; they are in the git history at `8380cf37`.
+
 Status: spec, for the lead's and the owner's sign-off. Builds on bn-2da7 (root help, `tldr.rs`,
 `unretained.rs`) once it has merged. The command list below was taken from the bn-2da7 binary
 (44 visible top-level commands plus `help`).
@@ -532,7 +535,7 @@ The lead approved 1 to 8 as written on 2026-11-28; the owner may still veto any 
 
 ## 10. Iteration 2: fixes from the first 48-family measurement
 
-The first measurement ([experiments/bn-3dri.md](../training/release-trial/experiments/bn-3dri.md))
+The first measurement (experiments/bn-3dri.md)
 raised haiku case use from 38 to 84 of 96. It also raised budget exhaustion from 2 to 17
 runs and CLI calls from 7.1 to 21.0 per run. The lead's decisions for iteration 2:
 

@@ -80,7 +80,7 @@ This is a manual release step and not part of CI. It costs two release builds fr
 
 ## Candidate evidence
 
-[`notes/release/2026-11-24-candidate/`](../notes/release/2026-11-24-candidate/) holds the package report, smoke report, transcript and checksums of the candidate built on 2026-11-24 from commit `3ceb437aa831` (tree `beef90f69365`). That commit was later rebased onto newer main commits, so it is not in the history and the merged binary differs; the evidence shows that the procedure works, not which bytes ship. That run is summarized below.
+A candidate was built on 2026-11-24 from commit `3ceb437aa831` (tree `beef90f69365`). Its package report, smoke report, transcript and checksums are in the git history at `8380cf37`, under `notes/release/2026-11-24-candidate/`. That commit was later rebased onto newer main commits, so it is not in the history and the merged binary differs; the evidence shows that the procedure works, not which bytes ship. That run is summarized below.
 
 | Item | Value |
 | --- | --- |

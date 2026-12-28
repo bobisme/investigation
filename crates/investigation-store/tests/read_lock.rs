@@ -167,7 +167,7 @@ fn a_read_waits_only_for_writers_never_behind_another_read() {
 fn parallel_reads_beside_a_slow_read_all_answer() {
     let (_temporary, root, case) = workspace();
     let slow = CommitLock::acquire_shared(&root.join(LOCK), Duration::ZERO).unwrap();
-    // The trial_tasks_8_10 rehearsal reads with 4 workers side by side.
+    // Four workers read side by side, as a session's parallel calls do.
     let readers: Vec<_> = (0..4)
         .map(|_| {
             let root = root.clone();

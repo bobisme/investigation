@@ -803,7 +803,7 @@ The v1 readers accept the alpha command and ingest tags used by the pilot. Recor
 
 Published v1 schemas allow additive optional properties that preserve every existing valid request. An enum may also gain a value, but only where every reader must already tolerate a value it does not know; the [publication check](../scripts/check-v1-schemas.py) names each such enum, today only the guarded operations of `human_confirmation.confirms[].op` ([ADR 0007](adr/0007-v1-schema-freeze.md#additive-enum-values-owner-decision-2026-11-23)). Required fields, other value constraints and published operation names are stable. Incompatible changes need a new version and a documented migration. Reserved names may become active. The CI workflow regenerates the catalog from the binary, checks published files, and checks compatibility against the push or pull-request base. [Publication check](../scripts/check-v1-schemas.py)
 
-The alpha replay check that extracted the original pilot handoffs and resubmitted their archived commands was retired with the old IDs ([ADR 0026](adr/0026-short-record-ids.md)). The A-gate scripts still read the frozen pilot archive as data. [Pilot archive and provenance](../training/a-gate/replay.md)
+The alpha replay check that extracted the original pilot handoffs and resubmitted their archived commands was retired with the old IDs ([ADR 0026](adr/0026-short-record-ids.md)). The pilot archive is in the git history at `8380cf37`, under `training/a-gate/`.
 
 ### Workspace format and migrations
 

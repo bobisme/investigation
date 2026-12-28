@@ -1,5 +1,5 @@
 //! Read-only commands share the coordination lock (ADR 0011, "Reads share
-//! the coordination lock"; bn-2vek). The trial_tasks_8_10 rehearsal runs 4
+//! the coordination lock"; bn-2vek). A trial-task rehearsal ran 4
 //! read-only `show` calls side by side; each took the lock exclusively for
 //! its whole verification, so under load the last one could wait past the
 //! fixed 2 s and refuse with WORKSPACE_BUSY. Here another reader holds the

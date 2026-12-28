@@ -2,6 +2,8 @@
 
 Accepted after analysis of the frozen A-gate pilot.
 
+**Note (2026-12-28, bn-1dfs).** The sealed release trial this decision looks ahead to is no longer a release requirement (plan §20.5). The dispositions below stand.
+
 ADR 0003 calls for a strict improvement in either successor accuracy or false promotions. Accuracy improved by 12.5 percentage points at equal family weights. False promotions tied. The recorded rule therefore permits continuing with the catalog and preregistering the sealed release trial. The pilot measures access to the CLI. It gives little evidence about the effects of individual record types. [Pilot result](../a-gate.md) · [Precommitted rule](0003-a-gate.md)
 
 Retain the current record types. The reports mark sparse use by opportunity so it remains visible to the release trial.

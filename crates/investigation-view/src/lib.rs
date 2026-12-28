@@ -2,10 +2,10 @@
 //!
 //! [`build`] turns the verified reads of one case into a [`CaseView`]: the
 //! summary in three groups, the section lists and one screen per record,
-//! with every derivation the case-viewer prototype made in the browser
-//! (`prototypes/case-viewer/generate.py` and `app.js`). A frontend only lays
-//! the view out. Whatever the viewer works out for itself rather than reads
-//! from a recorded field carries a "derived" note with its wording.
+//! with every derivation the case-viewer prototype made in the browser (the
+//! prototype is in the git history). A frontend only lays the view out.
+//! Whatever the viewer works out for itself rather than reads from a
+//! recorded field carries a "derived" note with its wording.
 //!
 //! The input, [`Reads`], is the JSON the read commands print for one case at
 //! one snapshot: `brief --level deep`, `next`, `gaps list`, `gaps audit`,

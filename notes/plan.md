@@ -1855,7 +1855,7 @@ plugin/                               # Optional TS companion, NOT required by C
 schemas/                              # Published versioned JSON schemas
 fixtures/                             # Debug, perf, research, choice + adversarial variants
 examples/                             # Rust and Python neutral producer examples
-training/                             # Cold-agent prompt/goal-only evaluation fixtures, read-depth/gap drills
+training/                             # Human experience gate (cold-agent fixtures removed 2026-12-28, §20.5)
 scripts/                              # Cross-language conformance test runners
 docs/                                 # Quickstart, contracts, method cards, ADRs
 ```
@@ -1946,7 +1946,7 @@ No coupling to any concrete existing producer is a release dependency. A separat
 
 **B — generic recording and honest knowledge:** W06–W10. External producer fixtures (not a named app) record runs; provenance, validity, independence, criteria changes, synopsis freshness, and structural blindspot review are correct. No false security-/performance-specific defaults leak into the core.
 
-**C — great product:** W08/W11/W12/W14/W17. Obsidian casebook, retrospective reports, exports, restore, a CLI an agent learns from `--help` alone, cold-agent tests across all four domains, and reviewed repair UX. (W13, MCP, was moved out on 2026-11-23.) This is the first release approved for consequential investigations.
+**C — great product:** (Note, 2026-12-28: the cold-agent trials are no longer required for this milestone; see §20.5.) W08/W11/W12/W14/W17. Obsidian casebook, retrospective reports, exports, restore, a CLI an agent learns from `--help` alone, cold-agent tests across all four domains, and reviewed repair UX. (W13, MCP, was moved out on 2026-11-23.) This is the first release approved for consequential investigations.
 
 **D — optional polish/integrations:** W15/W16. Companion earns itself through human testing, not because plugins are fashionable. External consumers can integrate independently at any point after public API conformance.
 
@@ -2114,6 +2114,8 @@ The implementer is empowered to replace an illustrative internal signature, but 
 - [ ] Plugin setup/uninstall preserves unrelated configuration and custom configuration-directory settings.
 
 ### 20.5 Cold-agent evaluation
+
+> **Note (2026-12-28, bn-1dfs).** The owner dropped the agent trial as a release requirement. This section keeps the design as written. One sealed trial ran (release candidate 0.1.0-038d6b1f) and withheld its verdict, so no improvement over plain notes is claimed. The deterministic targets in the table below still apply and run in `just check` and `just acceptance`. The harness, task sets and results are in the git history at `8380cf37`.
 
 This is a release gate **structured as a controlled comparison**, not a documentation review or an uncontrolled pass rate. No published study shows that structured evidence tracking beats free-form notes for agents, and plain scratchpads are a strong baseline, so this comparison is the evidence the product needs.
 

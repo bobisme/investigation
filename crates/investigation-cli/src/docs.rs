@@ -944,11 +944,6 @@ mod tests {
             "the audit quotes the wrong usage whose repair it checked",
         ),
         (
-            "docs/first-use.md",
-            "`investigation \"Initial discovery of …\"`",
-            "the trial report quotes prose a participant ran as a command",
-        ),
-        (
             "docs/cli-conventions-audit.md",
             "`investigation doctor --help --format json`",
             "the audit records the command as it was named when it ran (before bn-3dri)",

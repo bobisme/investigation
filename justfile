@@ -10,7 +10,7 @@ check-offline: gate (audit "--offline")
 # Every check but the dependency audit, for `check` and `check-offline` alike. Add a new
 # check here, not as a CI step of its own, so it fails before a push and not after one.
 [private]
-gate: format lint fuzz-build test boundaries neutrality finish-path hygiene devsets traceability fixtures contracts worked-cases
+gate: format lint fuzz-build test boundaries neutrality finish-path hygiene fixtures contracts worked-cases
 
 format:
     cargo fmt --all --check
@@ -95,30 +95,10 @@ finish-path:
 hygiene:
     python3 scripts/check-worktree.py
 
-# The spent-038d6b1f development set (bn-c6f2), loaded with the release-trial harness's case set
-# and graded with its grader: every reference answer scores fully, every overclaim is flagged, the
-# reserve is left out by default, and the task 5-10 instances load and rehearse. Under a second.
-devsets:
-    python3 scripts/check-spent-families.py
-
-# Offline report and blinded reader controls, and the trial's syscall cost meter checked
-# against hand-counted bytes and calls (bn-312l). No hosted calls or sealed data.
-traceability:
-    python3 -B scripts/flint-selection.py
-    python3 -B scripts/test-trace-reader.py
-    python3 -B scripts/test-trace-report.py
-    python3 -B scripts/test-trace-analysis.py
-    python3 -B scripts/test-trace-runner.py
-    python3 -B scripts/test-a-gate-cost.py
-
-# Fixture digests, answer keys and the first-use and A-gate graders. Under a second.
+# The Scenario B and D source families: digests, selectors and expected properties. Under a second.
 fixtures:
-    python3 scripts/check-fixture-families.py
     python3 scripts/check-scenario-d-fixture.py
     python3 scripts/check-scenario-b-fixture.py
-    python3 scripts/grade-a-gate.py self-test
-    python3 scripts/check-a-gate-fixtures.py
-    python3 scripts/check-first-use.py
 
 # What the built executable publishes: the frozen v1 schemas, compared with those of a
 # base revision, the help and error goldens, and both quickstarts as written. The base is
@@ -160,7 +140,7 @@ audit *options:
 # Plan §20.5 deterministic acceptance measures: runs the tests behind each
 # measure and writes target/acceptance/deterministic-report.json. Not part of
 # `check` (whose tests include every one it runs) and not run by CI.
-# `just acceptance --quick` skips the slow trial-task rehearsals.
+# `just acceptance --quick` skips the slow producer conformance tests.
 acceptance *options:
     python3 scripts/acceptance-measures.py {{options}}
 

@@ -11,8 +11,8 @@ Eval diagnoses and other real investigations in this repository are run in `inve
 
 - **While iterating, run `maw exec <ws> -- just test-affected`**, not the whole suite. It tests the crates you changed and every crate that depends on them; a change outside `crates/` runs everything. Narrow further with a test-name filter, which is intersected with the affected set: `just test-affected report_check`. Do not add `-E`: a second filterset is unioned with the affected one and widens the run.
 - **Run `just check` once, before committing.** It is the full gate (fmt, clippy, every test, doctests, the Python checks, and the schema, golden, quickstart and example checks); `test-affected` is not a substitute. CI's `check` job runs this same recipe.
-- **`just check-slow` runs the release checks `just check` leaves out**: the documented install and the minimum Rust version. Run it when you change the install block of `docs/quickstart.md` or `rust-version`; CI runs it by hand and on version tags. Keep `TMPDIR` to 84 characters for `just check`: the release-trial harness puts a Unix socket below it, and a socket path holds at most 107 bytes.
-- **Set `TMPDIR=/dev/shm` for test runs** if `/tmp` is short of space: the release-trial tests copy a ~200 MB binary per trial and fail on a full `/tmp`.
+- **`just check-slow` runs the release checks `just check` leaves out**: the documented install and the minimum Rust version. Run it when you change the install block of `docs/quickstart.md` or `rust-version`; CI runs it by hand and on version tags.
+- **Set `TMPDIR=/dev/shm` for test runs** if `/tmp` is short of space.
 - A new workspace starts with an empty `target/`: the first build takes 1-2 minutes. Later edits rebuild in 1-20 s (an edit to `investigation-core` is the slowest, since every crate depends on it).
 
 <!-- edict:managed-start -->
