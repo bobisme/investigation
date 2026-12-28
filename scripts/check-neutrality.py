@@ -6,10 +6,8 @@
 
 Plan §1.1 (Domain) and §20.1 X3: nothing in default help, the on-disk default workspace,
 the schemas or the binary requires a named external tool, target, permission, principal
-or security concept. This is the neutrality step of the Milestone B proof
-(scripts/prove_milestone_b.py), which loads this file; `just check` runs it alone so a
-regression is seen before the next proof run. It is broader than check-boundaries.py,
-whose reviewed deny-list it includes: it adds a list of named tools and security terms,
+or security concept. `just check` runs it as `just neutrality`. It is broader than
+check-boundaries.py, whose reviewed deny-list it includes: it adds a list of named tools and security terms,
 the help of every subcommand, the output of `schema` for every operation, and the
 `onboard` text of a fresh workspace.
 

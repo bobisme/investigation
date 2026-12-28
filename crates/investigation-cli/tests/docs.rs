@@ -689,16 +689,18 @@ fn the_documented_versions_are_this_builds() {
     );
     let minimum = row_value(versions, "Minimum Rust version");
     assert_eq!(minimum, env!("CARGO_PKG_RUST_VERSION"));
+    // The release checks run `just check-slow`, which reads the minimum from
+    // Cargo.toml.
+    let release = read(".github/workflows/release.yml");
+    assert!(release.contains("run: just check-slow"), "{release}");
     assert!(
-        workflow.contains(&format!("cargo +{minimum}.0 check")),
-        "CI checks another minimum Rust version than {minimum}"
+        read("justfile").contains(r#"cargo "+$minimum" check"#),
+        "check-slow no longer checks the minimum Rust version {minimum}"
     );
     let just = row_value(versions, "Just");
-    assert!(workflow.contains(&format!("cargo install --locked just --version {just}")));
     let deny = row_value(versions, "cargo-deny");
-    assert!(workflow.contains(&format!(
-        "cargo install --locked cargo-deny --version {deny}"
-    )));
+    assert!(workflow.contains(&format!("tool: just@{just},cargo-deny@{deny}\n")));
+    assert!(release.contains(&format!("tool: just@{just}\n")));
     let lock = read("Cargo.lock");
     let sqlite = versions
         .lines()

@@ -465,7 +465,7 @@ drills (`drill_*`, `drills_3_4.rs`, `scenario_d.rs`, `milestone_b_gaps_*`, `tria
   `a-gate-cost.py`, `analyze-first-use.py`, `analyze-release-trial.py`,
   `check-a-gate-fixtures.py`, `check-first-use.py`, `check-neutrality.py`,
   `grade-gate-content.py`, `obsidian-ui-check.py` and `test-obsidian-ui-check.py`,
-  `prove_milestone_a.py`, `prove_milestone_b.py`, `run-conformance.py`,
+  `prove_milestone_a.py`, `run-conformance.py`,
   `scenario_{a,b,c}_proof.py`, `scenario_a_successor.py`, `test-investigate-release-trial.py`.
 - Spent task instances `training/release-trial/spent-038d6b1f/trial-tasks/task-{5,6,7,8,10}/*.json`
   hold setup and grading argv (`frontier --rule …`, `ingest --input`, `retrospective --draft`).

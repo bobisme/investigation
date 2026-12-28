@@ -12,8 +12,8 @@ renderer and the CLI. This check fails when any of them:
 4. carries a reference project named in the neutrality deny-list in the built executable.
 
 The named tools are the reviewed deny-list (scripts/neutrality-denylist.txt, first
-section) plus the named-tool list of the neutrality scan (scripts/check-neutrality.py,
-the Milestone B proof's neutrality step). A generic producer is
+section) plus the named-tool list of the neutrality scan
+(scripts/check-neutrality.py). A generic producer is
 shown to work by the conformance suite (scripts/run-conformance.py), not here.
 
     python3 scripts/check-producer-imports.py target/debug/investigation [--json]

@@ -133,8 +133,7 @@ fn the_core_examples_in_help_run_in_a_fixture_workspace() {
 
 /// Execute the rendered shell syntax, including heredocs and continuation lines.
 fn shell_example(cwd: &Path, example: &str, actor: &str) -> Value {
-    // An absolute POSIX shell: the Milestone B proof runs tests with a PATH of
-    // python3 and openssl only (bn-2m65).
+    // An absolute POSIX shell, so the test does not depend on PATH (bn-2m65).
     let mut command = Command::new("/bin/sh");
     command
         .current_dir(cwd)

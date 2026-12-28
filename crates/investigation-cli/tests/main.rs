@@ -127,6 +127,7 @@ mod noun_commands;
 mod objection_rounds;
 mod objections;
 mod observation_revises;
+mod offline;
 mod pack_extensions;
 mod pack_policy;
 mod parallel_reads;

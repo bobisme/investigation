@@ -1919,7 +1919,7 @@ fn multi_finding_overview_follows_review_and_compares_visible_visits() {
 }
 
 /// `kill -TERM PID` with the shell's builtin, so the test needs no `kill` on
-/// PATH (the Milestone B proof runs tests with python3 and openssl only).
+/// PATH.
 fn sigterm(pid: &str) -> Command {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", "kill -TERM \"$1\"", "sigterm", pid]);

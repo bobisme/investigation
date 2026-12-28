@@ -2209,8 +2209,8 @@ fn each_ordinary_error_is_resolved_by_following_the_repair_it_returns() {
 // ---------------------------------------------------------------- domain neutrality
 
 /// Security concepts the architecture and research walkthroughs must not
-/// need, beyond `scripts/neutrality-denylist.txt`: the list the Milestone B
-/// proof scans the default surfaces for.
+/// need, beyond `scripts/neutrality-denylist.txt`: the list
+/// `scripts/check-neutrality.py` scans the default surfaces for.
 const SECURITY_TERMS: &[&str] = &[
     "cve",
     "cwe",

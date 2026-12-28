@@ -76,10 +76,10 @@ test-affected *args:
 boundaries:
     python3 scripts/check-boundaries.py
 
-# The Milestone B proof's neutrality step alone (plan §20.1 X3): root and
-# subcommand help, every schema, a fresh workspace and its onboard text against
-# the deny-list, named tools and security terms; each allowed match names its
-# plan text. About 3 s once the binary is built (the tests have built it).
+# Neutrality (plan §20.1 X3): root and subcommand help, every schema, a fresh
+# workspace and its onboard text against the deny-list, named tools and security
+# terms; each allowed match names its plan text. About 3 s once the binary is
+# built (the tests have built it).
 neutrality:
     python3 scripts/check-neutrality.py
 
@@ -159,34 +159,25 @@ audit *options:
 
 # Plan §20.5 deterministic acceptance measures: runs the tests behind each
 # measure and writes target/acceptance/deterministic-report.json. Not part of
-# `check` (whose tests include every one it runs); CI runs it in the offline
-# job. `just acceptance --quick` skips the slow trial-task rehearsals.
+# `check` (whose tests include every one it runs) and not run by CI.
+# `just acceptance --quick` skips the slow trial-task rehearsals.
 acceptance *options:
     python3 scripts/acceptance-measures.py {{options}}
 
-# The CI steps `just check` leaves out because each takes minutes: the offline job, the
-# install block of docs/quickstart.md, the minimum Rust version and the Milestone B proof
-# (of the committed tree; its report stays in target/milestone-b.json). Keep TMPDIR to 70
-# characters or fewer (84 for `check`): the release-trial harness puts a Unix socket below
-# it, and a socket path holds at most 107 bytes.
-check-slow: offline
+# What `check` leaves out: the install block of docs/quickstart.md, as written, with both
+# quickstarts run by the installed executable, and the minimum Rust version.
+# .github/workflows/release.yml runs this by hand and on version tags.
+check-slow:
     #!/usr/bin/env bash
     set -euo pipefail
     binary="$(python3 scripts/built_binary.py)"
     scratch="$(mktemp -d)"
     trap 'rm -rf -- "$scratch"' EXIT
     minimum="$(sed -n 's/^rust-version = "\(.*\)"$/\1.0/p' Cargo.toml)"
+    rustup toolchain list | grep -q "^$minimum-" || rustup toolchain install "$minimum" --profile minimal
     set -x
     python3 scripts/check-readme-quickstart.py "$binary" --install "$scratch/install"
     cargo "+$minimum" check --locked --workspace --all-targets --all-features
-    python3 scripts/prove_milestone_b.py "$binary" --output target/milestone-b.json
-
-# The CI offline job: every test, then the acceptance measures, with loopback and no other
-# network, a cleared environment and a minimal PATH (scripts/offline-job.sh).
-offline:
-    cargo fetch --locked
-    bash scripts/offline-job.sh cargo test --locked --offline --workspace --all-features --no-fail-fast
-    bash scripts/offline-job.sh python3 scripts/acceptance-measures.py --offline
 
 # Plan §10.5 benchmarks on release builds; writes target/bench/report.json.
 # Not part of `check` (a smoke run of the harness is). Pass options through,

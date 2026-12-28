@@ -1382,8 +1382,8 @@ def grade_run(run_dir, arm, key, variant, documents, binary, work=None, task="fi
 
 
 def owner_writable(root):
-    """`chmod -R u+w ROOT` without the chmod program: the Milestone B proof runs the grader's tests
-    with only python3 and openssl on PATH (bn-2m65). Symlinks are left alone, as chmod -R does."""
+    """`chmod -R u+w ROOT` without the chmod program, so the grader needs no coreutils on PATH
+    (bn-2m65). Symlinks are left alone, as chmod -R does."""
     for directory, names, files in os.walk(root):
         for path in [Path(directory), *(Path(directory) / name for name in [*names, *files])]:
             if not path.is_symlink():

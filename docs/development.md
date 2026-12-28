@@ -1,8 +1,8 @@
 # Development
 
 Rust 1.100.0, Clippy, and rustfmt are selected by `rust-toolchain.toml`. The
-workspace MSRV (`rust-version` in `Cargo.toml`) is 1.100, and CI checks the
-workspace with that toolchain too. Install Just 1.57.0 and cargo-deny 0.20.2
+workspace MSRV (`rust-version` in `Cargo.toml`) is 1.100, and the release
+checks (`just check-slow`) check the workspace with that toolchain. Install Just 1.57.0 and cargo-deny 0.20.2
 to match CI. If cargo-deny comes from a mise shim, the justfile selects 0.20.2
 through `MISE_CARGO_DENY_VERSION`. The checks also use Python 3 from the system. The versions and
 the tested configurations are listed in the
@@ -12,9 +12,8 @@ Run `just check` for formatting, linting, tests, crate direction, domain
 neutrality, the published schemas, goldens, quickstarts and worked cases, and
 the RustSec, license, and dependency source checks. Domain
 neutrality is two checks: `scripts/check-boundaries.py` (the reviewed
-deny-list) and `scripts/check-neutrality.py`, the Milestone B proof's
-neutrality scan run alone, which adds named tools and security terms and
-reports each allowed match with the plan text that allows it. The audit
+deny-list) and `scripts/check-neutrality.py`, which adds named tools and
+security terms and reports each allowed match with the plan text that allows it. The audit
 fetches the current RustSec database. For a cached check, run
 `CARGO_NET_OFFLINE=true just check-offline` after fetching dependencies and
 running the audit once.
@@ -28,18 +27,20 @@ much faster. Their faults are injected through the store's filesystem seam,
 so a tmpfs does not weaken what they check. Real power-loss behaviour is the
 LazyFS job's concern (`scripts/qualify-lazyfs.sh`).
 
-The Linux offline job fetches locked dependencies first, then runs the full
-Rust suite and the acceptance measures through `scripts/offline-job.sh`: a
-network namespace with loopback up and no other route, a clean environment, and
-a PATH containing the pinned toolchain, the native linker tools, Python 3 and
-OpenSSL. `just offline` runs the same commands locally, without root. Tests
-should use checked-in fixtures and temporary workspaces.
+The core commands work without a network:
+`crates/investigation-cli/tests/offline.rs` records, reads and checks a case
+with each command in a new network namespace and a cleared environment. It
+needs util-linux `unshare` and unprivileged user namespaces, and fails where it
+cannot make one. Ubuntu 24.04 restricts them by default; CI allows them with
+`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`. Tests should
+use checked-in fixtures and temporary workspaces.
 
-`just check-slow` runs the CI steps that `just check` leaves out because each
-takes minutes: the offline job, the documented install, the minimum Rust
-version and the Milestone B proof. Give it a `TMPDIR` of 70 characters or
-fewer (84 for `just check`): the release-trial harness puts a Unix socket below
-it, and a socket path holds at most 107 bytes.
+CI is one job that runs `just check` on each push and pull request. `just
+check-slow` runs the two release checks it leaves out, the documented install
+and the minimum Rust version; `.github/workflows/release.yml` runs it by hand
+and on version tags. Keep the `TMPDIR` of `just check` to 84 characters or
+fewer: the release-trial harness puts a Unix socket below it, and a socket path
+holds at most 107 bytes.
 
 `fixtures/scenarios/` holds the Scenario A, B, C and D workspaces. Tests read
 them and never write them. `python3 scripts/scenario-fixtures.py
@@ -116,12 +117,12 @@ Every other document is checked against the binary too (REL.02):
   (a handle or digest the binary would supply) are filled in first.
 - `the_documented_versions_are_this_builds` in `tests/docs.rs` compares the
   versions in [support-matrix.md](support-matrix.md#versions) with the
-  package, `rust-toolchain.toml`, `Cargo.lock`, the CI workflow and the
+  package, `rust-toolchain.toml`, `Cargo.lock`, the CI workflows and the
   contract versions the executable prints.
 - `scripts/check-readme-quickstart.py` runs the README quickstart and
   [quickstart.md](quickstart.md) as written, each from an empty directory.
-  CI passes `--install DIR`, which first runs the install block of
-  quickstart.md from the repository root and then uses the executable it
+  `just check-slow` passes `--install DIR`, which first runs the install block
+  of quickstart.md from the repository root and then uses the executable it
   installed.
 
 Generated material stays current by construction or by a check: the
@@ -169,9 +170,9 @@ in `crates/investigation-cli/tests/acceptance_measures.rs`, with
 `target/acceptance/deterministic-report.json`: per measure the target, the
 observed value, pass or fail and every test with its outcome. The report labels
 itself as deterministic checks; agent-trial results come from
-`scripts/release-trial.py`. Its tests also run in `just check`; the CI offline
-job runs the script itself without a network. It takes about 40 seconds after a
-build (`--quick` skips the slow trial-task rehearsals and takes under 10).
+`scripts/release-trial.py`. Its tests also run in `just check`; CI does not run
+the script itself. It takes about 40 seconds after a build (`--quick` skips the
+slow trial-task rehearsals and takes under 10).
 
 The plan §12.5 vault load test (`just load-test`) was removed with the vault projection ([ADR 0043](adr/0043-remove-the-markdown-vault-projection.md)).
 

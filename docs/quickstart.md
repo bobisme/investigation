@@ -1,6 +1,6 @@
 # Quickstart
 
-This page takes you from a checkout of this repository to a case with a retained source, a handoff brief, a ranked next step, a static web copy and an exported report. CI runs both command blocks below exactly as written: the install from the repository root, then the rest from an empty directory. [What CI runs](../scripts/check-readme-quickstart.py)
+This page takes you from a checkout of this repository to a case with a retained source, a handoff brief, a ranked next step, a static web copy and an exported report. CI runs the command blocks below exactly as written: the walkthrough from an empty directory on each push, and the install from the repository root on each version tag. [What CI runs](../scripts/check-readme-quickstart.py)
 
 ## Install
 
