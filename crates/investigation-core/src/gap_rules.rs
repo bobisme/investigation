@@ -52,7 +52,10 @@ use crate::{
 /// `conclusion.rests_on_revised_claim` reports a live answer whose support
 /// cites an observation that a later observation of its source revises,
 /// while the answer neither cites the reviser nor names it in a caveat.
-pub const GAP_RULE_VERSION: &str = "slice-gaps.v9";
+/// v10 (bn-2uep, ADR 0029 addendum): `conclusion.rivals_unaddressed` skips a
+/// Hypothesis that another current conclusion confirms and none contests, so
+/// separate confirmed findings under one question are not each other's rivals.
+pub const GAP_RULE_VERSION: &str = "slice-gaps.v10";
 
 /// The finishing rules (bn-2p6n, ADR 0031), in the order of the work:
 /// [`crate::finishing`] derives each step and emits these gaps for the steps

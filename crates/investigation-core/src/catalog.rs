@@ -1170,6 +1170,45 @@ const ASSESSMENT_ADD_ARGS: &[ShortcutArgument] = &[
         false,
         true,
     ),
+    // bn-qjv7: the parts of the `absence` block, which keeps its own JSON
+    // flag, so these name no payload path.
+    flag(
+        "looked_for",
+        "looked-for",
+        "TEXT",
+        "When nothing was found: what a hit would have looked like. --evidence then names the attempts. \
+         Needs --not-covered, and --control or --no-control.",
+        &[],
+        false,
+        false,
+    ),
+    flag(
+        "control",
+        "control",
+        "OBS_ID",
+        "When nothing was found: an observation where the same test did show what was looked for, so it could succeed (repeatable). Not one of the attempts.",
+        &[],
+        false,
+        true,
+    ),
+    flag(
+        "no_control",
+        "no-control",
+        "TEXT",
+        "When nothing was found and no control was possible: why.",
+        &[],
+        false,
+        false,
+    ),
+    flag(
+        "not_covered",
+        "not-covered",
+        "TEXT",
+        "When nothing was found: what was not tried, or what the test could have missed.",
+        &[],
+        false,
+        false,
+    ),
 ];
 const REVIEW_SUBMIT_ARGS: &[ShortcutArgument] = &[
     pos(
@@ -1764,6 +1803,16 @@ const CONCLUSION_ADD_ARGS: &[ShortcutArgument] = &[
         false,
         true,
     ),
+    flag(
+        "claim_form",
+        "claim-form",
+        "FORM",
+        "absence when the claim is that nothing was found: --support then names an assessment made with --looked-for. \
+         equivalence when it is that two things do not differ in practice.",
+        &["claim_form"],
+        false,
+        false,
+    ),
 ];
 /// `conclusion amend` (bn-fvt3): a conclusion could be revised only through
 /// a `record` envelope. Unchanged fields are kept from the current revision.
@@ -1918,6 +1967,15 @@ const CONCLUSION_AMEND_ARGS: &[ShortcutArgument] = &[
         &["replacement.kept_open"],
         false,
         true,
+    ),
+    flag(
+        "claim_form",
+        "claim-form",
+        "FORM",
+        "absence when the claim is that nothing was found, equivalence when it is that two things do not differ in practice, none for neither.",
+        &["replacement.claim_form"],
+        false,
+        false,
     ),
 ];
 const CONCLUSION_REF_ARGS: &[ShortcutArgument] = &[pos(

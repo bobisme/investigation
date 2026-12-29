@@ -93,6 +93,12 @@ Relations: supports, contradicts (evidence against the subject), non_diagnostic
 (bears on neither side), inconclusive (cannot tell). Only a valid observation can
 support or contradict; one quoted by --lines or --quote is valid unless you say otherwise.
 
+When nothing was found, --evidence names what you tried. Add --looked-for,
+--not-covered, and --control: a result where the same test did show what you
+looked for, such as a known fault or a known slow run. If none was possible, say
+why with --no-control. Then record conclusion add ... --claim-form absence on this
+assessment, one claim per area. The tool cannot judge whether you tested enough.
+
 ",
     writes_tail!()
 );
@@ -113,6 +119,9 @@ The hypothesis you confirm links this finding to its question. Use hypothesis
 add TEXT --question Q_ID to choose the right question in a larger case. If a
 finding settles a question directly, use question resolve Q_ID --answer TEXT
 --evidence CONCL_ID. Leave inconclusive questions open.
+
+A claim that nothing was found takes --claim-form absence and rests on an
+assessment made with --looked-for (assessment add --help). Record one per area.
 
 ",
     writes_tail!()

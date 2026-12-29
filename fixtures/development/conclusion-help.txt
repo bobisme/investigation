@@ -21,9 +21,9 @@ Options:
       --would-change <TEXT>      An observation that would change the answer (repeatable); the falsifiers of --confirms hypotheses are added when read
       --keeps-open <HYP_ID>      A rival explanation it keeps open on purpose; give why with --open-reason after it (repeatable)
       --open-reason <TEXT>       Why the --keeps-open rival before it stays open
+      --claim-form <FORM>        absence when the claim is that nothing was found: --support then names an assessment made with --looked-for. equivalence when it is that two things do not differ in practice. Choices: absence, equivalence
       --causal-factors <VALUE>   Catalog payload field causal_factors (structured values use JSON)
       --causal-test <VALUE>      Catalog payload field causal_test (structured values use JSON)
-      --claim-form <VALUE>       Catalog payload field claim_form. Choices: absence, equivalence
       --confidence <VALUE>       Catalog payload field confidence (structured values use JSON)
       --likelihood <VALUE>       Catalog payload field likelihood (structured values use JSON)
   -h, --help                     Print help
@@ -45,6 +45,9 @@ The hypothesis you confirm links this finding to its question. Use hypothesis
 add TEXT --question Q_ID to choose the right question in a larger case. If a
 finding settles a question directly, use question resolve Q_ID --answer TEXT
 --evidence CONCL_ID. Leave inconclusive questions open.
+
+A claim that nothing was found takes --claim-form absence and rests on an
+assessment made with --looked-for (assessment add --help). Record one per area.
 
 Several writes in one call: put one command per line in a file and run batch
 FILE. o1: at the start of a line labels its item, and @o1 names it in later
@@ -86,6 +89,7 @@ Options:
       --would-change <TEXT>      REPLACES what would change the answer (repeatable)
       --keeps-open <HYP_ID>      ADDS a rival kept open on purpose, with --open-reason after it, and keeps the others (repeatable); a hypothesis ID already kept open has its reason replaced
       --open-reason <TEXT>       Why the --keeps-open rival before it stays open
+      --claim-form <FORM>        absence when the claim is that nothing was found, equivalence when it is that two things do not differ in practice, none for neither
   -h, --help                     Print help
 
 Global options:
@@ -105,6 +109,9 @@ The hypothesis you confirm links this finding to its question. Use hypothesis
 add TEXT --question Q_ID to choose the right question in a larger case. If a
 finding settles a question directly, use question resolve Q_ID --answer TEXT
 --evidence CONCL_ID. Leave inconclusive questions open.
+
+A claim that nothing was found takes --claim-form absence and rests on an
+assessment made with --looked-for (assessment add --help). Record one per area.
 
 Several writes in one call: put one command per line in a file and run batch
 FILE. o1: at the start of a line labels its item, and @o1 names it in later

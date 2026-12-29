@@ -41,7 +41,7 @@ use std::{
 };
 
 use investigation_core::{
-    answer_hedge,
+    absence_gate, answer_hedge,
     classification::{AudiencePolicy, Classifier, Field},
     evidence::ArtifactBody,
     identity::{Id, Kind},
@@ -61,6 +61,7 @@ use serde_json::{Value, json};
 use crate::{
     Global, Output,
     export::AudienceArg,
+    nothing_found,
     selection::{select_case, workspace_argv},
     snapshot::SnapshotArgs,
 };
@@ -105,7 +106,10 @@ needs its citation line right above it;
 \"Final.\" only when the case is closed and each answer is validated and
 current with no open objection; every current conclusion is cited; every
 rival explanation is named with the words for its state (\"ruled out\",
-\"open\", \"set aside\") in its own sentence; no self-review is called independent; no draft slot
+\"open\", \"set aside\") in its own sentence; an answer that says nothing was
+found has its work in the case and in the text (what a hit would have looked
+like, an attempt, a control or why none was possible, what was not covered),
+or is called \"inconclusive\"; no self-review is called independent; no draft slot
 or ~~~material block is left. Those are refused, each with its report
 line and the fix.
 
@@ -136,7 +140,8 @@ refused as obsolete, not ignored: the refusal says which, and gives one
 command that checks again without those reasons and keeps the rest.
 
 It does not check whether each sentence says no more than the records it
-cites; a review of the report does. Exit 0 on pass, with or without
+cites, or whether testing that found nothing was enough; a review of the
+report does. Exit 0 on pass, with or without
 warnings; exit 5 when refused, with every problem in error.actual.problems.";
 
 /// One paragraph, list item or heading of the report, outside fences.
@@ -1316,6 +1321,126 @@ fn caveat_line(report: &Report, caveat: &str) -> Option<usize> {
             wanted.intersection(&words).count() * 2 >= wanted.len()
         })
         .map(|unit| unit.line)
+}
+
+/// Whether a unit of the report says `part` of the claim `statement`: it holds
+/// at least half of the words `part` adds to the claim. The claim's own words
+/// do not count, or "no fault was found in jobs" would also say that other
+/// pages than jobs were not covered.
+fn said_beside(report: &Report, part: &str, statement: &str) -> bool {
+    let claimed = content_words(statement);
+    let added: BTreeSet<String> = content_words(part).difference(&claimed).cloned().collect();
+    if added.is_empty() {
+        return caveat_line(report, part).is_some();
+    }
+    report.units.iter().any(|unit| {
+        let words = content_words(&unit.text);
+        added.intersection(&words).count() * 2 >= added.len()
+    })
+}
+
+/// The refusals of an answer that says nothing was found (bn-qjv7): the case
+/// must hold what it rests on, and the report must say it. An answer the
+/// report itself calls inconclusive needs neither. `shows` says whether the
+/// audience may read a record; what it may not read is not asked for.
+fn nothing_found_problems(
+    report: &Report,
+    state: &investigation_core::state::State,
+    record: &Record,
+    prefix: &[String],
+    shows: &impl Fn(Id) -> bool,
+    problems: &mut Vec<Problem>,
+) {
+    let answer = record.header.id;
+    let marked = absence_gate::claims_absence(record);
+    if !marked && !nothing_found::unmarked(record) {
+        return;
+    }
+    let id = answer.to_string();
+    let said = report.cites.iter().find(|cite| cite.id == id);
+    let line = said.map(|cite| cite.line);
+    let lacks = if marked {
+        nothing_found::lacks(state, record)
+    } else {
+        vec!["the case does not hold what that rests on".to_owned()]
+    };
+    if !lacks.is_empty() {
+        let inconclusive = report.units.iter().any(|unit| {
+            code_ranges(&unit.text)
+                .iter()
+                .any(|(_, open, close, _)| unit.text[*open..*close].trim() == id)
+                && says(&unit.text, "inconclusive")
+        });
+        if inconclusive {
+            return;
+        }
+        let [assess, _] = nothing_found::commands(prefix, state, record);
+        problems.push(Problem {
+            line,
+            message: format!(
+                "{answer} says nothing was found, and it does not show its work, so it reads as inconclusive, not as clean: {}.",
+                lacks.join("; ")
+            ),
+            fix: format!(
+                "{}\nOr keep the claim as it is and call it \"inconclusive\" in the sentence that cites `{answer}`. If it was not tested, say \"not tested\" and drop the claim. {}",
+                nothing_found::how(prefix, state, record),
+                nothing_found::NOT_JUDGED
+            ),
+            argv: Some(assess),
+        });
+        return;
+    }
+    let statement = record.body["statement"].as_str().unwrap_or_default();
+    let mut unsaid = Vec::new();
+    for claim in absence_gate::absence_claims(state, record) {
+        if !shows(claim.record_ref.id) {
+            continue;
+        }
+        let words = |text: &str| said_beside(report, text, statement);
+        let basis = &claim.basis;
+        if let Some(signal) = basis.expected_signal.as_deref().filter(|text| !words(text)) {
+            unsaid.push(format!("what a hit would have looked like: \"{signal}\""));
+        }
+        for (refs, what) in [
+            (&claim.attempts, "an attempt that came back empty"),
+            (&claim.controls, "the control, where the test did show it"),
+        ] {
+            let shown: Vec<String> = refs
+                .iter()
+                .filter(|reference| shows(reference.id))
+                .map(|reference| reference.id.to_string())
+                .collect();
+            if !shown.is_empty() && !shown.iter().any(|id| report.cited(id)) {
+                let named: Vec<String> = shown.iter().map(|id| format!("`{id}`")).collect();
+                unsaid.push(format!("{what}, cited as {}", named.join(" or ")));
+            }
+        }
+        if claim.controls.is_empty()
+            && let Some(reason) = basis
+                .justified_equivalent
+                .as_deref()
+                .filter(|text| !words(text))
+        {
+            unsaid.push(format!("why no control was possible: \"{reason}\""));
+        }
+        if let Some(limit) = basis.detection_limit.as_deref().filter(|text| !words(text)) {
+            unsaid.push(format!("what was not covered: \"{limit}\""));
+        }
+    }
+    if !unsaid.is_empty() {
+        problems.push(Problem {
+            line,
+            message: format!(
+                "{answer} says nothing was found, and the report does not say what that rests on."
+            ),
+            fix: format!(
+                "Say beside it:\n- {}\n{}",
+                unsaid.join("\n- "),
+                nothing_found::NOT_JUDGED
+            ),
+            argv: None,
+        });
+    }
 }
 
 /// A caveat, cut to its first sentence or 80 characters.
@@ -2556,6 +2681,14 @@ the block as it is, and delete the block."
         }
         // Caveats of the answer and of the review that validated it.
         let record = of_case(answer).expect("a cited current conclusion resolves");
+        nothing_found_problems(
+            &report,
+            state,
+            record,
+            &prefix,
+            &|id| of_case(&id.to_string()).is_some_and(|r| visible(r, Field::Content)),
+            &mut problems,
+        );
         let caveats = strings(&record.body["caveats"]);
         let found: Vec<usize> = caveats
             .iter()

@@ -1175,7 +1175,13 @@ fn run_operation(
     if matches!(operation, "conclusion.create" | "conclusion.amend")
         && let Some(case) = request.case_id
     {
-        let warnings = crate::views::account_warnings(&store.case(case)?.state, &receipt);
+        let mut case_argv = crate::selection::workspace_argv(store.workspace());
+        case_argv.extend(["--case".to_owned(), case.to_string()]);
+        let state = &store.case(case)?.state;
+        let mut warnings = crate::views::account_warnings(state, &receipt);
+        warnings.extend(crate::nothing_found::receipt_warnings(
+            &case_argv, state, &receipt,
+        ));
         receipt.warnings.extend(warnings);
     }
     // bn-c6qc: a number of the text that the quoted lines do not hold.
@@ -2137,17 +2143,23 @@ pub(crate) fn build_operation_payload(
                 }
                 payload
             }
-            "assessment.add" => json!({
-                "subject_ref": at.one("subject", None)?,
-                "relation": value(shortcut, "relation"),
-                "evidence_refs": at.many("evidence", None)?,
-                "rationale": with_caveats(Some(value(shortcut, "reason").to_owned()), &at.texts("caveat")
-                    .iter().map(|caveat| format!("Caveat: {caveat}")).collect::<Vec<_>>()),
-                "rival_expectations": at.texts("rival_expectation")
-                    .iter()
-                    .map(|text| rival_expectation(&at, text))
-                    .collect::<Result<Vec<_>, _>>()?,
-            }),
+            "assessment.add" => {
+                let mut payload = json!({
+                    "subject_ref": at.one("subject", None)?,
+                    "relation": value(shortcut, "relation"),
+                    "evidence_refs": at.many("evidence", None)?,
+                    "rationale": with_caveats(Some(value(shortcut, "reason").to_owned()), &at.texts("caveat")
+                        .iter().map(|caveat| format!("Caveat: {caveat}")).collect::<Vec<_>>()),
+                    "rival_expectations": at.texts("rival_expectation")
+                        .iter()
+                        .map(|text| rival_expectation(&at, text))
+                        .collect::<Result<Vec<_>, _>>()?,
+                });
+                if let Some(absence) = absence_block(&at, shortcut, &payload["evidence_refs"])? {
+                    payload["absence"] = absence;
+                }
+                payload
+            }
             "assessment.supersede" => {
                 let assessment = at.one("assessment", Some(Kind::Assessment))?;
                 json!({
@@ -2198,6 +2210,9 @@ pub(crate) fn build_operation_payload(
                 if let Some(kept) = kept_open(&at, shortcut)? {
                     payload["kept_open"] = json!(kept);
                 }
+                if let Some(form) = shortcut.values.get("claim_form") {
+                    payload["claim_form"] = json!(form);
+                }
                 payload
             }
             "conclusion.amend" => {
@@ -2228,6 +2243,24 @@ pub(crate) fn build_operation_payload(
                 for key in ["statement", "scope", "significance"] {
                     if let Some(given) = shortcut.values.get(key) {
                         replacement[key] = json!(given);
+                    }
+                }
+                match shortcut.values.get("claim_form").map(String::as_str) {
+                    None => {}
+                    Some("none") => {
+                        if let Some(object) = replacement.as_object_mut() {
+                            object.remove("claim_form");
+                        }
+                    }
+                    Some(form @ ("absence" | "equivalence")) => {
+                        replacement["claim_form"] = json!(form);
+                    }
+                    Some(_) => {
+                        return Err(Failure::new(
+                            ErrorCode::InvalidInput,
+                            "--claim-form is absence, equivalence or none.",
+                        )
+                        .at("--claim-form"));
                     }
                 }
                 if shortcut.lists.contains_key("support") {
@@ -4372,6 +4405,78 @@ fn answers_repair(detail: &mut investigation_core::wire::ErrorDetail) {
             open.join(" ")
         ));
     }
+}
+
+/// The `absence` block of `assessment add` from its plain flags (bn-qjv7), or
+/// `None` when none is given. The attempts are the evidence, a control is an
+/// opportunity record that is not one of them, and what was not covered is the
+/// block's stated limit. All the parts are asked for at once here, so that a
+/// missing one is a usage error and not an inconclusive record.
+fn absence_block(
+    at: &Refs,
+    shortcut: &ParsedShortcut,
+    evidence: &Value,
+) -> Result<Option<Value>, Failure> {
+    let text = |key: &str| shortcut.values.get(key);
+    let controlled = shortcut.lists.contains_key("control");
+    let (signal, reason, limit) = (text("looked_for"), text("no_control"), text("not_covered"));
+    if signal.is_none() && reason.is_none() && limit.is_none() && !controlled {
+        return Ok(None);
+    }
+    let refuse =
+        |message: String, flag: &str| Err(Failure::new(ErrorCode::InvalidInput, message).at(flag));
+    let mut missing = Vec::new();
+    if signal.is_none() {
+        missing.push("--looked-for TEXT (what a hit would have looked like)");
+    }
+    if !controlled && reason.is_none() {
+        missing.push("--control OBS_ID (a result where the same test did show it) or --no-control TEXT (why none was possible)");
+    }
+    if limit.is_none() {
+        missing.push("--not-covered TEXT (what was not tried)");
+    }
+    if !missing.is_empty() {
+        return refuse(
+            format!(
+                "An assessment that nothing was found also needs {}.",
+                missing.join("; ")
+            ),
+            "--looked-for",
+        );
+    }
+    if controlled && reason.is_some() {
+        return refuse(
+            "--control names a result that shows the test could succeed; --no-control says why there is none. Give one.".to_owned(),
+            "--no-control",
+        );
+    }
+    let mut absence = json!({"expected_signal": signal, "detection_limit": limit});
+    if let Some(reason) = reason {
+        absence["justified_equivalent"] = json!(reason);
+    }
+    if controlled {
+        let controls = at.many("control", Some(Kind::Observation))?;
+        if let Some(attempt) = controls.iter().find(|control| {
+            evidence
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|attempt| attempt == *control)
+        }) {
+            return refuse(
+                format!(
+                    "{} is given as an attempt (--evidence) and as the control. A control is another result, where the same test did show what was looked for. If there is none, say why with --no-control.",
+                    attempt["id"].as_str().unwrap_or("One observation")
+                ),
+                "--control",
+            );
+        }
+        absence["opportunity"] = json!({
+            "description": "A result where the same test did show what was looked for.",
+            "refs": controls,
+        });
+    }
+    Ok(Some(absence))
 }
 
 /// `base` with each caveat appended, joined by "; "; none when both are empty.

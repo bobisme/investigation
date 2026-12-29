@@ -58,7 +58,8 @@ pub enum FinishingStepKind {
     /// `assessment.answered_later`).
     ReasoningMissing,
     /// An explanation of the answered question is still open: the answer
-    /// neither confirms nor rules it out, or every current assessment
+    /// neither confirms nor rules it out and no other current answer confirms
+    /// it uncontested, or every current assessment
     /// contradicts it and it is still proposed or active.
     AlternativeOpen,
     /// An answer records nothing that would change it.
@@ -1427,7 +1428,8 @@ struct Reading<'a> {
     /// The questions it answers.
     questions: BTreeSet<Id>,
     /// Live explanations of its question it neither confirms, rules out nor
-    /// keeps open, whatever its status.
+    /// keeps open, and no other current conclusion confirms uncontested,
+    /// whatever its status.
     unaddressed: Vec<&'a Record>,
 }
 
@@ -1542,7 +1544,8 @@ impl<'a> Case<'a> {
         let unaddressed: Vec<&'a Record> = if account.confirmed.is_empty() {
             // No confirmed explanation names the question: when one
             // question is known, every live hypothesis on it that the
-            // answer does not name is open.
+            // answer does not name is open, unless another current
+            // conclusion settles it (bn-2uep).
             match questions.iter().collect::<Vec<_>>().as_slice() {
                 [question] => self
                     .hypotheses
@@ -1553,6 +1556,11 @@ impl<'a> Case<'a> {
                             && !named.contains(&hypothesis.header.id)
                             && exact_ref(field(content(&hypothesis.body), "question_ref"))
                                 .is_some_and(|reference| reference.id == **question)
+                            && !accounts.confirmed_by_another(
+                                &id.to_string(),
+                                &hypothesis.header.id.to_string(),
+                                &mut false,
+                            )
                     })
                     .collect(),
                 _ => vec![],

@@ -580,7 +580,7 @@ fn scenario_a_case_report_contains_every_required_element() {
     // The case is closed, but Answer 2 is not validated, so it is not final
     // as `report draft` reads it (bn-i2dd).
     assert!(main.contains(
-        "\n**Draft.** Closed as answered on 2026-12-07, but not final: Answer 2 is not \
+        "\n**Draft.** Closed as answered on 2026-12-29, but not final: Answer 2 is not \
          validated.\n"
     ));
     assert!(!main.contains("**Final.**"));
@@ -588,12 +588,12 @@ fn scenario_a_case_report_contains_every_required_element() {
         main.contains("- Reopen condition: A comparable scheduler-only toggle changes the result.")
     );
     assert!(main.contains(
-        "- The case: `case-t18` revision 2, status `closed`, outcome `answered`, mode `explain`."
+        "- The case: `case-3m4` revision 2, status `closed`, outcome `answered`, mode `explain`."
     ));
     // Plans and runs are listed in the appendix; a run whose results the
     // answers do not use stays visible under "Other results".
-    assert_eq!(label_of(main, "q-1ls"), "Question 1");
-    let inquiry = block(main, "- Plan 1: `inq-2we`");
+    assert_eq!(label_of(main, "q-16g"), "Question 1");
+    let inquiry = block(main, "- Plan 1: `inq-2lk`");
     for element in [
         "  - Method: ",
         "  - Control: ",
@@ -612,7 +612,7 @@ fn scenario_a_case_report_contains_every_required_element() {
     );
     // Answer first (ADR 0028): the validated answer leads, with why it
     // holds, its evidence quoted under it, its rival and its caveats.
-    let validated = labelled(main, "concl-3gc");
+    let validated = labelled(main, "concl-1d1");
     assert!(validated.starts_with("## Answer 1\n"), "{validated}");
     for element in [
         // bn-vne1: the blindspot review of an earlier version is named;
@@ -646,10 +646,10 @@ fn scenario_a_case_report_contains_every_required_element() {
         assert!(validated.contains(element), "{element}\n{validated}");
     }
     assert!(!validated.contains("severity score"));
-    assert!(main.contains("quotes artifact `art-1c6` revision 1 of source `src-358` revision 1"));
+    assert!(main.contains("quotes artifact `art-efy` revision 1 of source `src-2bs` revision 1"));
     // The candidate with the same statement says what it shares instead of
     // repeating it.
-    let candidate = labelled(main, "concl-ibs");
+    let candidate = labelled(main, "concl-2ny");
     assert!(
         candidate.contains("Candidate: put forward as an answer, not yet reviewed."),
         "{candidate}"
@@ -669,12 +669,12 @@ fn scenario_a_case_report_contains_every_required_element() {
         )
     );
     // The retrospective's account, with exact references, in the appendix.
-    let retrospective = block(main, "- Retrospective 1: `retro-2im`");
+    let retrospective = block(main, "- Retrospective 1: `retro-3gk`");
     assert!(retrospective.contains("describes the case at sequence 29"));
     assert!(retrospective.contains("  - Effective step: "));
     assert!(retrospective.contains(
         "  - Invalid or misleading step: The unmapped clock could not order events. (support \
-         `run-1da`)"
+         `run-5w0`)"
     ));
     assert!(retrospective.contains("  - No reusable lesson: "));
 }
@@ -690,7 +690,7 @@ fn scenario_a_analysis_report_contains_every_required_element() {
         .find(|(_, text)| text.contains("synthetic lookup stall"))
         .unwrap()
         .1;
-    let finding = labelled(main, "concl-3gc");
+    let finding = labelled(main, "concl-1d1");
     // A part is `###` under "Finding N", `##` under a single "Finding".
     let part = |name: &str| -> String {
         finding
@@ -716,7 +716,7 @@ fn scenario_a_analysis_report_contains_every_required_element() {
             "repro conditions: the plan",
             ["  - Method: ", "  - Control: ", "  - Limit: "]
                 .iter()
-                .all(|element| block(main, "- Plan 1: `inq-2we`").contains(element)),
+                .all(|element| block(main, "- Plan 1: `inq-2lk`").contains(element)),
         ),
         // Baselines: the baseline row first, then what each run changed.
         (
@@ -745,7 +745,7 @@ fn scenario_a_analysis_report_contains_every_required_element() {
         ),
         (
             "controls: what each run changed",
-            block(main, ": `run-2i5` revision")
+            block(main, ": `run-3io` revision")
                 .contains("  - Variables changed: `release_before_await`."),
         ),
         // Uncertainty, and what would change the finding.
@@ -788,7 +788,7 @@ fn scenario_a_analysis_report_contains_every_required_element() {
         // them).
         (
             "how each value was read",
-            block(main, ": `obs-2tn` revision").contains("  - Extraction method: "),
+            block(main, ": `obs-11q` revision").contains("  - Extraction method: "),
         ),
     ] {
         assert!(found, "{element}\n{main}");
@@ -889,7 +889,7 @@ fn an_inconclusive_case_says_so_with_its_reopen_condition() {
         let status = status_of(sample);
         assert!(
             status.contains(
-                "**Final.** Closed as inconclusive on 2026-12-07.\n\nThis case is inconclusive"
+                "**Final.** Closed as inconclusive on 2026-12-29.\n\nThis case is inconclusive"
             ),
             "{status}"
         );
@@ -934,21 +934,21 @@ fn an_inconclusive_case_says_so_with_its_reopen_condition() {
 #[test]
 fn scenario_c_marks_superseded_decisions_and_stale_acceptance() {
     let report = &exported("scenario-c", "case-report")[0].1;
-    let successor = label_of(report, "dec-1l6");
-    let superseded = labelled(report, "dec-344");
+    let successor = label_of(report, "dec-1v9");
+    let superseded = labelled(report, "dec-2l1");
     assert!(
         superseded
             .lines()
             .next()
             .unwrap()
-            .contains(&format!(" Replaced by {successor} (`dec-1l6`). ")),
+            .contains(&format!(" Replaced by {successor} (`dec-1v9`). ")),
         "{superseded}"
     );
-    assert!(report.contains("recorded `superseded`, accepted with review `rev-3oj` revision 1, superseded by `dec-1l6` revision 1."));
-    let later = labelled(report, "dec-1l6");
+    assert!(report.contains("recorded `superseded`, accepted with review `rev-14k` revision 1, superseded by `dec-1v9` revision 1."));
+    let later = labelled(report, "dec-1v9");
     assert!(later.contains(&format!(
-        "Replaces {} (`dec-344`).",
-        label_of(report, "dec-344")
+        "Replaces {} (`dec-2l1`).",
+        label_of(report, "dec-2l1")
     )));
     // The case report lists each decision in one line (bn-aug0); the
     // decision record says why the earlier acceptance needs review.
@@ -968,12 +968,12 @@ fn scenario_d_annotates_withdrawn_inputs_where_they_are_cited() {
     let report = &exported("scenario-d", "case-report")[0].1;
     assert!(
         body(report).contains(
-            "64 frames. Needs review: Source 1 (`src-ubt`) was withdrawn. Partly withdrawn from use as \
+            "64 frames. Needs review: Source 1 (`src-28i`) was withdrawn. Partly withdrawn from use as \
              evidence. `primary-specification.txt` line 14, quote verified:\n```text\n"
         ),
         "{report}"
     );
-    let validated = labelled(report, "concl-mjq");
+    let validated = labelled(report, "concl-1k6");
     assert!(validated.starts_with("## Answer 1\n"), "{validated}");
     assert!(validated.contains(
         "\n- Would change it: A later erratum or a conformance statement for the named build.\n"
@@ -983,11 +983,11 @@ fn scenario_d_annotates_withdrawn_inputs_where_they_are_cited() {
     assert!(
         validated.contains(
             "- Recorded against it: The specification, a trade article and a blog all state 64 \
-             frames. Needs review: Source 1 (`src-ubt`) was withdrawn."
+             frames. Needs review: Source 1 (`src-28i`) was withdrawn."
         ),
         "{validated}"
     );
-    let appendix = block(report, "- Answer 1: `concl-mjq`");
+    let appendix = block(report, "- Answer 1: `concl-1k6`");
     assert!(appendix.contains("  - Confidence: `low`."), "{appendix}");
 }
 
@@ -1746,7 +1746,7 @@ fn scenario_b_analysis_report_shows_its_recorded_measurement_evidence() {
         "- Reopen condition: Run the frozen confirmatory repeat plan with the allocator reverted \
          alone."
     ));
-    let first = labelled(main, "concl-2zu");
+    let first = labelled(main, "concl-4rv");
     for element in [
         "**The slab-v2 allocator change causes the p99 regression.** Candidate: put forward as an \
          answer, not yet reviewed.",
@@ -1811,7 +1811,7 @@ fn scenario_b_analysis_report_shows_its_recorded_measurement_evidence() {
         .split("\n## Appendix: records and verification\n")
         .nth(1)
         .unwrap();
-    let logged = block(appendix, ": `obs-1wi` revision");
+    let logged = block(appendix, ": `obs-cmv` revision");
     for element in [
         "    - Instrumentation changed: `true`",
         "  - Measurement validity: effective `invalid` (recorded with the observation `unknown`)",
@@ -1861,14 +1861,14 @@ fn scenario_b_case_report_contains_every_required_element() {
         other.contains("- Changed: `runtime`, `allocator`, `revision` and `debug_logging`."),
         "{other}"
     );
-    let decision = labelled(main, "dec-2kt");
+    let decision = labelled(main, "dec-23j");
     assert!(
         decision.starts_with(&format!(
             "- {}: Keep the Marlin 1.9 build with slab-v2. Proposed, not accepted. The decision \
              record gives the choice in full.",
-            label_of(main, "dec-2kt")
+            label_of(main, "dec-23j")
         )),
         "{decision}"
     );
-    assert!(main.contains(": `retro-1qz` revision "));
+    assert!(main.contains(": `retro-42u` revision "));
 }

@@ -11,7 +11,13 @@
 //!   with an adequacy standard the recorder stated: a minimum observation
 //!   window or sample count that every cited record meets, or a search Run
 //!   whose coverage states its bounds and an explicit empty result. A failed,
-//!   blocked or incomplete Run is never negative evidence;
+//!   blocked or incomplete Run is never negative evidence. Where the evidence
+//!   cites the attempts themselves (the Observations and Runs that came back
+//!   empty), a control also meets the standard (v2, bn-qjv7): an Observation
+//!   in `opportunity.refs` that is not one of the attempts and shows that the
+//!   same test does report the signal when it is there. So does
+//!   `justified_equivalent` with no `opportunity`: the recorder's reason why
+//!   no control was possible;
 //! - a valid instrument: every cited Observation is effectively `valid` under
 //!   `measurement.assess`. Where no judgment exists, `justified_equivalent`
 //!   states the substitute. An `invalid` or `partial` judgment is never
@@ -54,8 +60,13 @@ use crate::{
     wire::{ErrorCode, Failure},
 };
 
-/// Version of the rules in this module.
-pub const RULE_VERSION: &str = "absence-gate.v1";
+/// Version of the absence rules in this module. v2 (bn-qjv7): attempts with a
+/// control, or with a stated reason why none was possible, meet the
+/// opportunity requirement. What v1 accepts, v2 accepts.
+pub const RULE_VERSION: &str = "absence-gate.v2";
+/// Version of the equivalence rules, which an assessment stores with its
+/// evaluation. They have not changed since v1.
+pub const EQUIVALENCE_RULE_VERSION: &str = "absence-gate.v1";
 /// The judgment the core leaves to people.
 pub const HUMAN_QUESTION: &str = "Are detection limits appropriate?";
 /// Assessment metadata key holding the equivalence evaluation made at acceptance.
@@ -527,6 +538,78 @@ fn unusable_run(run: &Record) -> Option<&'static str> {
     None
 }
 
+/// The attempts of an absence record: the Observations and Runs its evidence
+/// cites, where the signal would have appeared and did not.
+pub fn attempts(evidence: &[RevisionRef]) -> Vec<RevisionRef> {
+    evidence
+        .iter()
+        .copied()
+        .filter(|reference| matches!(reference.id.kind(), Kind::Observation | Kind::Run))
+        .collect()
+}
+
+/// The controls of an absence record: the Observations its opportunity cites
+/// that are not attempts. Each shows that the same test reports the signal.
+pub fn controls(basis: &AbsenceBasis, evidence: &[RevisionRef]) -> Vec<RevisionRef> {
+    basis
+        .opportunity
+        .iter()
+        .flat_map(|opportunity| opportunity.refs.iter().filter_map(exact))
+        .filter(|reference| {
+            reference.id.kind() == Kind::Observation
+                && !evidence.iter().any(|attempt| attempt.id == reference.id)
+        })
+        .collect()
+}
+
+fn stated(text: Option<&String>) -> bool {
+    text.is_some_and(|text| !text.trim().is_empty())
+}
+
+/// The attempts a control or a stated reason stands beside: at least one that
+/// is still there, and none that failed or was withdrawn.
+fn attempt_items(state: &State, case: Id, evidence: &[RevisionRef], missing: &mut Vec<GateItem>) {
+    let attempts = attempts(evidence);
+    if attempts.is_empty() {
+        missing.push(item(
+            "opportunity",
+            "absence.attempts_missing",
+            "Cite the attempts that came back empty as the evidence: observations or runs.",
+            vec![],
+        ));
+    }
+    for reference in attempts {
+        let Some(record) = latest(state, case, reference.id).filter(|record| !retracted(record))
+        else {
+            missing.push(item(
+                "opportunity",
+                "absence.attempt_unavailable",
+                "An attempt cited as evidence was retracted or is not in this case.",
+                vec![reference],
+            ));
+            continue;
+        };
+        let run = if record.header.id.kind() == Kind::Run {
+            Some(record)
+        } else {
+            crate::measurement_fields::cited_run(state, record)
+                .and_then(|run| latest(state, case, run.header.id))
+        };
+        if let Some(run) = run
+            && let Some(reason) = unusable_run(run)
+        {
+            missing.push(item(
+                "opportunity",
+                "absence.attempt_run_not_usable",
+                format!(
+                    "The Run behind an attempt {reason}. A failed, blocked or incomplete Run is not negative evidence."
+                ),
+                vec![run.reference()],
+            ));
+        }
+    }
+}
+
 fn retracted(record: &Record) -> bool {
     let body = &record.body;
     body["retracted"] == true || body["status"] == "retracted" || body["lifecycle"] == "retracted"
@@ -575,10 +658,13 @@ pub fn evaluate_absence(
         .filter(|reference| reference.id.kind() == Kind::Observation)
         .collect();
     match &basis.opportunity {
+        None if stated(basis.justified_equivalent.as_ref()) && !attempts(evidence).is_empty() => {
+            attempt_items(state, case, evidence, &mut missing);
+        }
         None => missing.push(item(
             "opportunity",
             "absence.opportunity_missing",
-            "Cite the Runs or Observations that would have shown the signal, with the minimum window or sample count they had to reach or a search with recorded coverage.",
+            "Cite a control (a result where the same test did show the signal) or say why none was possible; or cite the Runs or Observations that would have shown the signal, with the minimum window or sample count they had to reach or a search with recorded coverage.",
             vec![],
         )),
         Some(opportunity) => {
@@ -588,7 +674,11 @@ pub fn evaluate_absence(
                     .copied()
                     .filter(|reference| reference.id.kind() == Kind::Observation),
             );
-            opportunity_items(state, case, opportunity, &refs, &mut missing);
+            let controlled = !controls(basis, evidence).is_empty() && !attempts(evidence).is_empty();
+            let standard = opportunity_items(state, case, opportunity, &refs, controlled, &mut missing);
+            if controlled && !standard {
+                attempt_items(state, case, evidence, &mut missing);
+            }
         }
     }
     instrument_items(state, case, basis, &observations, &mut missing);
@@ -603,13 +693,17 @@ pub fn evaluate_absence(
     }
 }
 
+/// Returns whether the opportunity states a standard of its own: a window, a
+/// sample count or a bounded empty search. `controlled` says that it cites a
+/// control beside the attempts, which stands in for one.
 fn opportunity_items(
     state: &State,
     case: Id,
     opportunity: &AbsenceOpportunity,
     refs: &[RevisionRef],
+    controlled: bool,
     missing: &mut Vec<GateItem>,
-) {
+) -> bool {
     if refs.is_empty() {
         missing.push(item(
             "opportunity",
@@ -617,7 +711,7 @@ fn opportunity_items(
             "Cite the Runs or Observations that would have shown the signal.",
             vec![],
         ));
-        return;
+        return false;
     }
     let mut searched = false;
     let mut records = Vec::new();
@@ -667,11 +761,12 @@ fn opportunity_items(
     }
     let window = opportunity.minimum_observation_window.as_ref();
     let samples = opportunity.minimum_sample_count;
-    if window.is_none() && samples.is_none() && !searched {
+    let standard = window.is_some() || samples.is_some() || searched;
+    if !standard && !controlled {
         missing.push(item(
             "opportunity",
             "absence.adequacy_standard_missing",
-            "State the minimum observation window or sample count the opportunity had to reach, or cite a search Run whose coverage states its bounds and an explicit empty result.",
+            "Cite a control that is not one of the attempts, state the minimum observation window or sample count the opportunity had to reach, or cite a search Run whose coverage states its bounds and an explicit empty result.",
             refs.to_vec(),
         ));
     }
@@ -735,6 +830,7 @@ fn opportunity_items(
             }
         }
     }
+    standard
 }
 
 fn instrument_items(
@@ -996,7 +1092,7 @@ pub fn evaluate_equivalence(
         _ => EquivalenceOutcome::NotEvaluable,
     };
     EquivalenceEvaluation {
-        rule_version: RULE_VERSION.into(),
+        rule_version: EQUIVALENCE_RULE_VERSION.into(),
         outcome,
         margin_timing: timing,
         margin,
@@ -1148,6 +1244,46 @@ pub fn support_readings(state: &State, conclusion: &Record) -> Vec<SupportReadin
     }
     readings.sort_by_key(|reading| reading.record_ref.id);
     readings
+}
+
+/// One supportive Assessment that a Conclusion cites directly for an absence.
+#[derive(Clone, Debug)]
+pub struct AbsenceClaim {
+    pub record_ref: RevisionRef,
+    pub basis: AbsenceBasis,
+    /// The Observations and Runs that came back empty.
+    pub attempts: Vec<RevisionRef>,
+    /// The Observations that show the test could succeed.
+    pub controls: Vec<RevisionRef>,
+    pub evaluation: AbsenceEvaluation,
+}
+
+/// The absence Assessments a Conclusion rests on directly, in citation order:
+/// the ones [`promotion_gate`] accepts as its basis when they hold.
+pub fn absence_claims(state: &State, conclusion: &Record) -> Vec<AbsenceClaim> {
+    let case = conclusion.header.case_id;
+    decode_block::<Vec<RevisionRef>>(&conclusion.body, "support_refs")
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|reference| supportive(state, *reference))
+        .filter_map(|reference| {
+            let record = in_case(state, case, reference)?;
+            let basis = decode_block::<AbsenceBasis>(&record.body, "absence")?;
+            let evidence = evidence_refs(&record.body);
+            Some(AbsenceClaim {
+                record_ref: reference,
+                attempts: attempts(&evidence),
+                controls: controls(&basis, &evidence),
+                evaluation: evaluate_absence(state, case, &basis, &evidence),
+                basis,
+            })
+        })
+        .collect()
+}
+
+/// Whether a Conclusion declares that its claim is an absence.
+pub fn claims_absence(conclusion: &Record) -> bool {
+    decode_block::<ClaimForm>(&conclusion.body, "claim_form") == Some(ClaimForm::Absence)
 }
 
 fn supportive(state: &State, reference: RevisionRef) -> bool {

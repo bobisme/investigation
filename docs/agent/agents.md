@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v31 -->
+<!-- inv.agent-instructions.v32 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -67,6 +67,14 @@ Main loop (not a mandatory sequence):
    A tool's output is an attributed assertion, not a confirmed conclusion.
 6. Check measurement validity and source independence before you interpret.
    Keep incomplete, invalid and negative outcomes distinct.
+   When a claim is that nothing was found (no fault, no regression, no failed
+   retry), show the work, with one claim per area:
+   `assessment add Q_ID ... --looked-for TEXT --control OBS_ID --not-covered TEXT`,
+   then `conclusion add ... --claim-form absence --support ASSESS_ID`. The evidence
+   is what you tried. The control is a result where the same test did show what
+   you looked for; if none was possible, say why with `--no-control TEXT`.
+   Without these the claim is inconclusive. What you did not try is "not
+   tested". The tool cannot judge whether you tested enough.
 7. Request review of consequential conclusions and decisions. Keep
    disagreements and caveats visible. Close conditionally or inconclusively
    when the evidence warrants it. When you review, an objection names

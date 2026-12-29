@@ -1200,7 +1200,7 @@ fn a_conclusion_resting_on_the_revised_claim_has_a_finishing_step_until_it_meets
     let finishing_step = |cwd: &Path| -> Option<Value> {
         let next = json_of(cwd, &["next"]);
         assert_eq!(
-            next["finishing"]["rule_version"], "slice-gaps.v9",
+            next["finishing"]["rule_version"], "slice-gaps.v10",
             "{next:#}"
         );
         next["finishing"]["steps"]

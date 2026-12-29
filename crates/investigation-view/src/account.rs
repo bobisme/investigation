@@ -16,7 +16,8 @@
 //!   ruled out. `contradiction_refs` means "recorded against this claim"
 //!   (ADR 0029, item 2): a rival named there is acknowledged, not ruled out.
 //! - *Not addressed*: live hypotheses of the same question as a confirmed
-//!   explanation that the conclusion does not name at all.
+//!   explanation that the conclusion does not name at all, and that no other
+//!   current conclusion settles ([`Records::confirmed_by_another`], bn-2uep).
 //! - *What would change it*: `would_change`, `confidence.what_would_change_it`
 //!   and the falsifiers of the confirmed explanations.
 //!
@@ -229,7 +230,8 @@ pub struct ConclusionAccount {
     /// addressed (bn-39v3).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kept_open: Vec<Explanation>,
-    /// Live hypotheses of the same question that it does not name.
+    /// Live hypotheses of the same question that it does not name and that no
+    /// other current conclusion confirms uncontested.
     pub unaddressed: Vec<Explanation>,
     /// What would change it.
     pub would_change: Vec<WouldChange>,
@@ -256,6 +258,14 @@ fn live(lifecycle: &str) -> bool {
 
 fn ended(lifecycle: &str) -> bool {
     matches!(lifecycle, "rejected_within_scope" | "retired")
+}
+
+/// Whether a conclusion still counts: not rejected, retracted or superseded.
+fn current(conclusion: &Value) -> bool {
+    !matches!(
+        conclusion.at("status").as_str(),
+        Some("rejected" | "retracted" | "withdrawn" | "superseded")
+    ) && conclusion.at("retracted") != &Value::Bool(true)
 }
 
 /// The IDs of an array of references, or of one reference.
@@ -313,6 +323,56 @@ impl<'a> Records<'a> {
             })
             .map(|r| r.id.to_owned())
             .collect()
+    }
+
+    /// Whether another current conclusion of the case confirms `hypothesis`,
+    /// so that it is not an open or unaddressed rival of `conclusion`
+    /// (bn-2uep). One question can have several true answers: three separate
+    /// faults are three confirmed explanations, not rivals of each other.
+    ///
+    /// It stays a rival when the current conclusions disagree about it: one
+    /// rules it out, keeps it open or names it against itself. A conclusion
+    /// that was rejected, retracted or superseded counts on neither side. Nor
+    /// does one the reader may not see: `withheld` is then set, and the
+    /// hypothesis is listed as before.
+    ///
+    /// Every surface that asks for a rival reads this, through
+    /// [`Self::account`] or directly.
+    pub fn confirmed_by_another(
+        &self,
+        conclusion: &str,
+        hypothesis: &str,
+        withheld: &mut bool,
+    ) -> bool {
+        let mut confirmed = false;
+        let mut contested = false;
+        for other in &self.order {
+            if !other.id.starts_with("concl-") || other.id == conclusion || !current(other.body) {
+                continue;
+            }
+            let body = other.body;
+            let names = |refs: &Value| ids(refs).iter().any(|(id, _)| *id == hypothesis);
+            let confirms = names(body.at("confirmed_refs"))
+                || body
+                    .at("causal_factors")
+                    .arr()
+                    .iter()
+                    .any(|factor| names(factor.at("hypothesis_ref")));
+            let contests = names(body.at("ruled_out_refs"))
+                || names(body.at("contradiction_refs"))
+                || body
+                    .at("kept_open")
+                    .arr()
+                    .iter()
+                    .any(|open| names(open.at("hypothesis_ref")));
+            if !other.visible {
+                *withheld |= confirms || contests;
+                continue;
+            }
+            confirmed |= confirms;
+            contested |= contests;
+        }
+        confirmed && !contested
     }
 
     /// The account of conclusion `id`, or `None` when it is not a record
@@ -383,7 +443,8 @@ impl<'a> Records<'a> {
             }
         }
 
-        // Live explanations of the same question that it does not name.
+        // Live explanations of the same question that it does not name and
+        // that no other current conclusion settles.
         let questions: BTreeSet<&str> = account
             .confirmed
             .iter()
@@ -401,6 +462,9 @@ impl<'a> Records<'a> {
                         .rid()
                         .is_some_and(|question| questions.contains(question))
                 {
+                    continue;
+                }
+                if self.confirmed_by_another(id, record.id, &mut withheld) {
                     continue;
                 }
                 match self.explanation(record.id, None, &mut withheld) {
@@ -1117,5 +1181,91 @@ mod tests {
             "named against it is addressed"
         );
         assert_eq!(account.concerns[0].kind, ConcernKind::ConfirmedNotLive);
+    }
+
+    /// bn-2uep: the pool case with a second conclusion that confirms the
+    /// other explanation of the same question.
+    fn two_answers(second: Value) -> Vec<(String, u64, Value)> {
+        let mut rows = pool();
+        rows.last_mut().unwrap().2["ruled_out_refs"] = json!([]);
+        rows[5].2["lifecycle"] = json!("proposed");
+        rows.push(("concl-2".into(), 1, second));
+        rows
+    }
+
+    fn unaddressed(
+        rows: &[(String, u64, Value)],
+        hidden: &[&str],
+        id: &str,
+    ) -> (Vec<String>, bool) {
+        let account = records(rows, hidden).account(id).unwrap();
+        (
+            account.unaddressed.iter().map(|e| e.id.clone()).collect(),
+            account.withheld,
+        )
+    }
+
+    #[test]
+    fn an_explanation_another_current_conclusion_confirms_is_not_a_rival() {
+        let none = (Vec::<String>::new(), false);
+        for confirms in [
+            json!({"status": "candidate", "confirmed_refs": [{"id": "hyp-2", "revision": 1}]}),
+            json!({"status": "validated",
+                "causal_factors": [{"hypothesis_ref": {"id": "hyp-2", "revision": 1}}]}),
+        ] {
+            let rows = two_answers(confirms);
+            assert_eq!(unaddressed(&rows, &[], "concl-1"), none);
+            let account = records(&rows, &[]).account("concl-1").unwrap();
+            assert!(account.receipt_warnings(&quote).is_empty());
+            // It works in the other direction too.
+            assert_eq!(unaddressed(&rows, &[], "concl-2"), none);
+        }
+    }
+
+    #[test]
+    fn a_confirmer_that_no_longer_counts_leaves_the_rival_unaddressed() {
+        for ended in [
+            json!({"status": "superseded"}),
+            json!({"status": "rejected"}),
+            json!({"status": "retracted"}),
+            json!({"status": "candidate", "retracted": true}),
+        ] {
+            let mut second = ended;
+            second["confirmed_refs"] = json!([{"id": "hyp-2", "revision": 1}]);
+            let rows = two_answers(second);
+            assert_eq!(unaddressed(&rows, &[], "concl-1").0, ["hyp-2"]);
+        }
+    }
+
+    #[test]
+    fn an_explanation_the_conclusions_disagree_about_stays_a_rival() {
+        let hyp = json!({"id": "hyp-2", "revision": 1});
+        for (contest, counts) in [
+            (json!({"ruled_out_refs": [hyp]}), true),
+            (json!({"contradiction_refs": [hyp]}), true),
+            (
+                json!({"kept_open": [{"hypothesis_ref": hyp, "reason": "r"}]}),
+                true,
+            ),
+            (
+                json!({"ruled_out_refs": [hyp], "status": "superseded"}),
+                false,
+            ),
+        ] {
+            let mut rows = two_answers(json!({"status": "candidate", "confirmed_refs": [hyp]}));
+            rows.push(("concl-3".into(), 1, contest.clone()));
+            let expected: &[&str] = if counts { &["hyp-2"] } else { &[] };
+            assert_eq!(unaddressed(&rows, &[], "concl-1").0, expected, "{contest}");
+        }
+    }
+
+    #[test]
+    fn a_withheld_confirmer_settles_nothing_and_is_disclosed_as_withheld() {
+        let rows = two_answers(
+            json!({"status": "candidate", "confirmed_refs": [{"id": "hyp-2", "revision": 1}]}),
+        );
+        let (listed, withheld) = unaddressed(&rows, &["concl-2"], "concl-1");
+        assert_eq!(listed, ["hyp-2"]);
+        assert!(withheld);
     }
 }

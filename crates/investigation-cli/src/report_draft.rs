@@ -31,6 +31,7 @@ use std::{
 };
 
 use investigation_core::{
+    absence_gate,
     classification::{Classifier, Field},
     command::RevisionRef,
     identity::{Id, Kind},
@@ -52,6 +53,7 @@ use serde_json::json;
 use crate::{
     Global, Output,
     export::{AudienceArg, replaced_warning},
+    nothing_found,
     report_check::{
         Blocker, QUOTE_CHARS, QUOTE_LINES, RivalState, final_blockers, inactive, retained_text,
         rivals, source_lines, strict_policy, strings,
@@ -802,6 +804,65 @@ pub(crate) fn run(
                     .any(|known: &crate::report_check::Rival| known.id == rival.id)
                 {
                     all_rivals.push(rival);
+                }
+            }
+        }
+        // The four parts of a claim that nothing was found, with the control's
+        // own words first among the quotes (bn-qjv7).
+        if visible(record, Field::Content)
+            && (absence_gate::claims_absence(record) || nothing_found::unmarked(record))
+        {
+            let shown = |id: Id| cite(&id.to_string()).map(|_| id.to_string());
+            let claims: Vec<_> = absence_gate::absence_claims(state, record)
+                .into_iter()
+                .filter(|claim| {
+                    cite(&claim.record_ref.id.to_string())
+                        .is_some_and(|assessment| visible(assessment, Field::Content))
+                })
+                .collect();
+            let _ = writeln!(
+                notes,
+                "This finding says nothing was found. Say all four of these in it, and cite the control and an attempt. {}",
+                nothing_found::NOT_JUDGED
+            );
+            for claim in &claims {
+                notes.push_str(&nothing_found::draft_lines(claim, &shown));
+            }
+            let lacks = if absence_gate::claims_absence(record) {
+                nothing_found::lacks(state, record)
+            } else {
+                vec!["the case does not hold what it rests on".to_owned()]
+            };
+            if !lacks.is_empty() {
+                let _ = writeln!(
+                    notes,
+                    "It reads as inconclusive, not as clean: {}. {}\nOr say in the finding that it is inconclusive.",
+                    lacks.join("; "),
+                    nothing_found::how(&case_argv, state, record)
+                );
+            }
+            for (label, refs) in [
+                (
+                    "The control, where the test did show it:",
+                    claims.iter().flat_map(|c| &c.controls).collect::<Vec<_>>(),
+                ),
+                (
+                    "What was tried:",
+                    claims.iter().flat_map(|c| &c.attempts).collect(),
+                ),
+            ] {
+                let ids: Vec<String> = refs
+                    .iter()
+                    .map(|reference| reference.id.to_string())
+                    .collect();
+                let picked = pick(
+                    ids.iter(),
+                    QUOTES_PER_EXPLANATION,
+                    &mut quoted,
+                    &mut quote_for,
+                );
+                if !picked.is_empty() {
+                    quotes.push((label.to_owned(), picked));
                 }
             }
         }

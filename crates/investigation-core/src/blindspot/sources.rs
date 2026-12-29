@@ -31,7 +31,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::{
-    absence_gate::{AbsenceBasis, evaluate_absence},
+    absence_gate::{AbsenceBasis, controls, evaluate_absence},
     command::RevisionRef,
     evidence::ArtifactAvailability,
     external_ref::artifact_retention,
@@ -160,13 +160,14 @@ pub(super) const CHECKS: &[CheckSpec] = &[
     },
     CheckSpec {
         check_id: "source.absence_basis_incomplete",
-        version: "v1",
+        // v2 (bn-qjv7): reads absence-gate.v2.
+        version: "v2",
         subject_kinds: &[Kind::Assessment, Kind::Comparison, Kind::Conclusion],
         reads: &[
-            "absence block and evidence_refs of each live Assessment and Comparison (absence-gate.v1)",
+            "absence block and evidence_refs of each live Assessment and Comparison (absence-gate.v2)",
             "claim_form and support_refs of each live Conclusion",
         ],
-        condition: "An absence claim does not meet the absence gate for a reason other than its search or adequacy standard: no expected signal, an unusable or retracted opportunity record, a window or sample count below or without its stated minimum, or no valid instrument; or a Conclusion with claim_form absence cites no supporting record with an absence block. The facts name each unmet gate code.",
+        condition: "An absence claim does not meet the absence gate for a reason other than its search or adequacy standard: no expected signal, an unusable or retracted opportunity record or attempt, a window or sample count below or without its stated minimum, or no valid instrument; or a Conclusion with claim_form absence cites no supporting record with an absence block. The facts name each unmet gate code.",
         why: "A claim that something is absent does not state what would have been seen, or rests on an opportunity that could not have shown it.",
         severity: Severity::Advisory,
         severity_reason: "The absence gate already reads the claim as inconclusive and holds promotion; empty results are not proof of absence.",
@@ -176,14 +177,16 @@ pub(super) const CHECKS: &[CheckSpec] = &[
     },
     CheckSpec {
         check_id: "source.absence_without_search_log",
-        version: "v1",
+        // v2 (bn-qjv7): attempts with a control, or with a stated reason why
+        // none was possible, need no search log.
+        version: "v2",
         subject_kinds: &[Kind::Assessment, Kind::Comparison, Kind::Conclusion],
         reads: &[
             "absence block and evidence_refs of each live Assessment and Comparison",
             "claim_form and support_refs of each live Conclusion",
             "run_ref of each cited Observation and search_coverage of each linked Run",
         ],
-        condition: "An absence claim has no linked search Run whose search_coverage records its queries, a bound (revision bounds, date range or collections) and an explicit empty result, and states no minimum observation window or sample count instead. Linked Runs are opportunity references and the Runs that cited Observations name. For a Conclusion with claim_form absence, no supporting record with an absence block has one.",
+        condition: "An absence claim has no linked search Run whose search_coverage records its queries, a bound (revision bounds, date range or collections) and an explicit empty result, and states no minimum observation window or sample count instead, nor cites a control beside its attempts, nor says why no control was possible. Linked Runs are opportunity references and the Runs that cited Observations name. For a Conclusion with claim_form absence, no supporting record with an absence block has one.",
         why: "A claim that something does not exist has no recorded search behind it.",
         severity: Severity::Material,
         severity_reason: "Without the corpus, queries and empty results, nobody can tell what was looked at; nothing found is not nothing there.",
@@ -694,7 +697,8 @@ struct AbsenceRecord {
     reference: RevisionRef,
     /// Linked search Runs whose coverage states bounds and an empty result.
     searched: Vec<RevisionRef>,
-    /// A minimum observation window or sample count is stated instead.
+    /// A minimum observation window or sample count is stated instead, or the
+    /// attempts stand beside a control or a reason why none was possible.
     sampled: bool,
     /// Unmet gate codes with their records.
     missing: Vec<(String, Vec<RevisionRef>)>,
@@ -728,10 +732,14 @@ fn absence_record(state: &State, record: &Record) -> Option<AbsenceRecord> {
             searched.push(run.reference());
         }
     }
-    let sampled = basis.opportunity.as_ref().is_some_and(|opportunity| {
-        opportunity.minimum_observation_window.is_some()
-            || opportunity.minimum_sample_count.is_some()
-    });
+    let sampled = match &basis.opportunity {
+        Some(opportunity) => {
+            opportunity.minimum_observation_window.is_some()
+                || opportunity.minimum_sample_count.is_some()
+                || !controls(&basis, &evidence).is_empty()
+        }
+        None => basis.justified_equivalent.is_some(),
+    };
     let evaluation = evaluate_absence(state, record.header.case_id, &basis, &evidence);
     Some(AbsenceRecord {
         reference: record.reference(),

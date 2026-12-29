@@ -2,7 +2,7 @@
 name: investigation
 description: Use the local investigation CLI to explain failures, compare measurements or options, and hand off evidence-backed cases. Skip one-shot lookups and ordinary coding tasks.
 ---
-<!-- inv.agent-instructions.v31 -->
+<!-- inv.agent-instructions.v32 -->
 # Investigation
 
 Offline help: `investigation docs tldr` by task; `investigation docs agents`
@@ -48,6 +48,10 @@ Record narrow observations with `--source` and `--lines 12` or `--lines 12-14`;
 repeat `--lines` for separate ranges. The CLI quotes the source. Record the
 baseline, controls, units and scope; check whether sources share an origin.
 Keep failed, incomplete and invalid runs distinct from valid negative results.
+When nothing was found, show the work, one claim per area: `assessment add`
+with `--looked-for`, `--control` (a result where the same test did show it, or
+`--no-control WHY`) and `--not-covered`, then `conclusion add --claim-form absence`.
+Without it the claim is inconclusive; what you did not try is "not tested".
 Preserve the original failure and use `--caveat TEXT` and `--validity unknown`,
 `partial` or `invalid` as warranted. For corrections or retractions in a source,
 record the new passage with `--revises OBS_ID --revision-note 'WHAT CHANGED'`;

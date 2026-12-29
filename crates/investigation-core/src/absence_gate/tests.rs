@@ -483,6 +483,111 @@ fn a_bounded_empty_search_is_an_adequacy_standard_but_not_an_instrument() {
     assert_eq!(found, ["absence.adequacy_standard_missing"]);
 }
 
+/// The missing codes of an absence block over `evidence`.
+fn gate_codes(s: &Scenario, block: Value, evidence: &[RevisionRef]) -> Vec<String> {
+    let basis: AbsenceBasis = serde_json::from_value(block).unwrap();
+    evaluate_absence(&s.state, s.case.unwrap(), &basis, evidence)
+        .missing
+        .into_iter()
+        .map(|item| item.code)
+        .collect()
+}
+
+/// bn-qjv7: attempts that came back empty, beside a result where the same
+/// test did show the signal.
+#[test]
+fn attempts_with_a_control_carry_an_absence_claim_and_without_one_do_not() {
+    let mut s = Scenario::new();
+    let attempts = [
+        s.observation("0", "valid", None, None),
+        s.observation("0", "valid", None, None),
+    ];
+    let control = s.observation("1", "valid", None, None);
+    let block = |refs: &[RevisionRef]| {
+        json!({
+            "expected_signal": "An answer that is not a refusal.",
+            "opportunity": {"description": "The same request where the fault is planted.", "refs": refs},
+        })
+    };
+    assert!(gate_codes(&s, block(&[control]), &attempts).is_empty());
+    // An attempt is not its own control, and a control needs attempts.
+    let standard = ["absence.adequacy_standard_missing"];
+    assert_eq!(gate_codes(&s, block(&[attempts[0]]), &attempts), standard);
+    assert_eq!(gate_codes(&s, block(&[control]), &[]), standard);
+    let without = json!({"expected_signal": "An answer that is not a refusal."});
+    assert_eq!(
+        gate_codes(&s, without, &attempts),
+        ["absence.opportunity_missing"]
+    );
+
+    let recorded = s.one(
+        "assessment.add",
+        assessment(
+            &s,
+            &attempts,
+            "supports",
+            json!({"absence": block(&[control])}),
+        ),
+    );
+    let claim = s.one(
+        "conclusion.create",
+        conclusion("No fault was found.", &[recorded], Some("absence")),
+    );
+    let claims = absence_claims(&s.state, s.record(claim));
+    assert_eq!(claims.len(), 1);
+    assert_eq!(claims[0].attempts, attempts);
+    assert_eq!(claims[0].controls, [control]);
+    assert!(claims_absence(s.record(claim)));
+    assert_eq!(
+        s.request_review(claim).unwrap().records[0].body["status"],
+        "review_ready"
+    );
+}
+
+#[test]
+fn a_stated_reason_stands_in_for_a_control_only_beside_attempts() {
+    let mut s = Scenario::new();
+    let attempt = s.observation("0", "valid", None, None);
+    let block = json!({
+        "expected_signal": "A record of another firm.",
+        "justified_equivalent": "The test copy has no known fault to try the request on.",
+    });
+    assert!(gate_codes(&s, block.clone(), &[attempt]).is_empty());
+    assert_eq!(gate_codes(&s, block, &[]), ["absence.opportunity_missing"]);
+}
+
+#[test]
+fn an_invalid_control_or_a_failed_attempt_leaves_the_claim_inconclusive() {
+    let mut s = Scenario::new();
+    let attempt = s.observation("0", "valid", None, None);
+    for validity in ["invalid", "partial", "unknown"] {
+        let control = s.observation("1", validity, None, None);
+        let block = json!({
+            "expected_signal": "A hit.",
+            "opportunity": {"description": "Planted.", "refs": [control]},
+        });
+        let expected = if validity == "unknown" {
+            "absence.instrument_unassessed"
+        } else {
+            "absence.instrument_invalid"
+        };
+        assert_eq!(gate_codes(&s, block, &[attempt]), [expected], "{validity}");
+    }
+    let mut envelope = fixture("negative-short-window/runs/control-short/envelope.json");
+    envelope["execution"]["state"] = json!("failed");
+    let run = s.run(&envelope, None);
+    let failed = s.observation("0", "valid", Some(run), None);
+    let control = s.observation("1", "valid", None, None);
+    let block = json!({
+        "expected_signal": "A hit.",
+        "opportunity": {"description": "Planted.", "refs": [control]},
+    });
+    assert_eq!(
+        gate_codes(&s, block, &[failed]),
+        ["absence.attempt_run_not_usable"]
+    );
+}
+
 #[test]
 fn prespecified_band_supports_inside_interval_and_leaves_crossing_one_unresolved() {
     let mut s = Scenario::new();

@@ -1088,7 +1088,12 @@ fn write_part(
     // A dry run reads the state its plan would leave (bn-28yx).
     let after = store.state_after_write(case)?;
     let case_updated = receipt.updated.iter().any(|change| change.id == case);
-    let warnings = crate::views::account_warnings(&after, &receipt);
+    let mut warnings = crate::views::account_warnings(&after, &receipt);
+    let mut case_argv = crate::selection::workspace_argv(store.workspace());
+    case_argv.extend(["--case".into(), case.to_string()]);
+    warnings.extend(crate::nothing_found::receipt_warnings(
+        &case_argv, &after, &receipt,
+    ));
     receipt.warnings.extend(warnings);
     // bn-c6qc: a number of an observation's text that its quoted lines do not
     // hold, named by the batch line that wrote it.

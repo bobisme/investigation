@@ -27,7 +27,7 @@ use crate::support::fixtures;
 
 /// A Conclusion of the Scenario A case, cited by Observations of an
 /// Artifact.
-const CONCLUSION: &str = "concl-ibs";
+const CONCLUSION: &str = "concl-2ny";
 
 const BRIEF: &str = "handoff-brief.md";
 const OVERVIEW: &str = "handoff-overview.md";

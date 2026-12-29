@@ -89,10 +89,10 @@ pub(super) const CHECKS: &[CheckSpec] = &[
         version: "v1",
         subject_kinds: &[Kind::Conclusion, Kind::Hypothesis],
         reads: &[
-            "confirmed_refs, ruled_out_refs, kept_open and causal_factors of the Conclusion",
+            "status, confirmed_refs, ruled_out_refs, kept_open, contradiction_refs and causal_factors of each Conclusion",
             "lifecycle and question_ref of each Hypothesis",
         ],
-        condition: "The gap rule conclusion.rivals_unaddressed (finishing step 2) emits a gap: a live Conclusion that is not validated and that no current review supports neither confirms, rules out nor keeps open a live Hypothesis of its question.",
+        condition: "The gap rule conclusion.rivals_unaddressed (finishing step 2) emits a gap: a live Conclusion that is not validated and that no current review supports neither confirms, rules out nor keeps open a live Hypothesis of its question that no other current Conclusion confirms uncontested.",
         why: "The answer leaves live explanations of its question unaddressed, so a reader cannot tell what it set aside.",
         severity: Severity::Material,
         severity_reason: "An unaddressed rival could account for the same evidence.",
@@ -157,14 +157,16 @@ pub(super) const CHECKS: &[CheckSpec] = &[
     },
     CheckSpec {
         check_id: "promoted.rivals_unaddressed",
-        version: "v1",
+        // v2 (bn-2uep): a Hypothesis another current conclusion confirms is
+        // not reported.
+        version: "v2",
         subject_kinds: &[Kind::Conclusion, Kind::Hypothesis],
         reads: &[
             "status of each Conclusion",
-            "confirmed_refs, ruled_out_refs, kept_open and causal_factors of the Conclusion",
+            "status, confirmed_refs, ruled_out_refs, kept_open, contradiction_refs and causal_factors of each Conclusion",
             "lifecycle and question_ref of each Hypothesis",
         ],
-        condition: "A validated Conclusion neither confirms, rules out nor keeps open a live Hypothesis of its question (the predicate of finishing step 2, which stops asking once the answer is validated). One finding names the Conclusion and each such Hypothesis.",
+        condition: "A validated Conclusion neither confirms, rules out nor keeps open a live Hypothesis of its question that no other current Conclusion confirms uncontested (the predicate of finishing step 2, which stops asking once the answer is validated). One finding names the Conclusion and each such Hypothesis.",
         why: "A validated answer leaves live explanations of its question unaddressed.",
         severity: Severity::Material,
         severity_reason: "An unaddressed rival could account for the evidence a relied-on answer rests on.",
