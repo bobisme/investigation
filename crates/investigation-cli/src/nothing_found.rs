@@ -28,7 +28,7 @@ pub(crate) const NOT_JUDGED: &str =
 
 /// Words that tie the clause after them to another claim: "because no row was
 /// found" gives a reason, and is not itself the claim.
-const TIES: &[&str] = &[
+pub(crate) const TIES: &[&str] = &[
     "because",
     "since",
     "so",
@@ -49,7 +49,7 @@ const TIES: &[&str] = &[
     "though",
 ];
 /// Verbs of looking, in the form "no X was VERB".
-const FOUND: &[&str] = &[
+pub(crate) const FOUND: &[&str] = &[
     "found",
     "seen",
     "observed",
@@ -59,23 +59,23 @@ const FOUND: &[&str] = &[
     "noticed",
     "reproduced",
 ];
-const AUXILIARIES: &[&str] = &["is", "are", "was", "were", "been", "be", "being"];
+pub(crate) const AUXILIARIES: &[&str] = &["is", "are", "was", "were", "been", "be", "being"];
 /// Finite verbs that show the sentence claims something else: "no request seen
 /// in the trace is slower than 2 ms".
-const OTHER_CLAIM: &[&str] = &[
+pub(crate) const OTHER_CLAIM: &[&str] = &[
     "is", "are", "was", "were", "has", "have", "had", "does", "do", "did", "can", "could", "will",
     "would", "may", "might", "must", "should",
 ];
 /// Words that open a phrase of scope before the claim: "In sign-in, no fault
 /// was found".
-const SCOPES: &[&str] = &[
+pub(crate) const SCOPES: &[&str] = &[
     "in", "within", "across", "among", "during", "after", "under", "on", "at", "for", "with",
     "from", "over", "by", "despite",
 ];
 /// The longest "X" in "no X was found", in words.
-const NAMED: usize = 14;
+pub(crate) const NAMED: usize = 14;
 
-fn words(text: &str) -> Vec<String> {
+pub(crate) fn words(text: &str) -> Vec<String> {
     text.split(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '-' | '_' | '.' | '%')))
         .map(|word| word.trim_matches(['.', '\'', '-']).to_lowercase())
         .filter(|word| !word.is_empty())
@@ -351,7 +351,7 @@ pub(crate) fn unmarked(conclusion: &Record) -> bool {
             .is_some_and(says_nothing_found)
 }
 
-fn live(conclusion: &Record) -> bool {
+pub(crate) fn live(conclusion: &Record) -> bool {
     !matches!(
         conclusion.body["status"].as_str(),
         Some("superseded" | "retracted" | "rejected" | "withdrawn")

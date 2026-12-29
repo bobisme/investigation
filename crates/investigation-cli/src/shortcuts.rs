@@ -1182,6 +1182,9 @@ fn run_operation(
         warnings.extend(crate::nothing_found::receipt_warnings(
             &case_argv, state, &receipt,
         ));
+        warnings.extend(crate::empty_search::receipt_warnings(
+            &case_argv, state, &receipt,
+        ));
         receipt.warnings.extend(warnings);
     }
     // bn-c6qc: a number of the text that the quoted lines do not hold.

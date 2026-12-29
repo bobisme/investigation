@@ -380,3 +380,144 @@ fn an_ordinary_conclusion_with_a_no_in_it_is_left_alone() {
     let (code, text) = case.check(answer, &body);
     assert_eq!(code, 0, "{text}");
 }
+
+/// The warnings about a part of a statement that says a search came up empty.
+fn in_part(warnings: &Value) -> Vec<String> {
+    warnings
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|warning| warning.as_str().or_else(|| warning["warning"].as_str()))
+        .filter(|warning| warning.contains("says in part"))
+        .map(str::to_owned)
+        .collect()
+}
+
+const IN_PART: &str = "Jobs of another firm are refused. No other fault was found; left unchanged";
+
+#[test]
+fn a_later_part_that_came_up_empty_warns_and_never_refuses() {
+    let case = Case::new();
+    let receipt = case.batch(&format!(
+        "c1: conclusion add '{IN_PART}' --support @o1 --scope 'The test copy' --caveat 'One user' --would-change 'One comes back'\n"
+    ));
+    let answer = id(&receipt, "c1");
+    let body = format!("{IN_PART} (`{answer}`). One user was tried.");
+    let (code, text) = case.check(answer, &body);
+    assert_eq!(code, 0, "{text}");
+    let checked: Value = serde_json::from_str(&text).unwrap();
+    for warnings in [&receipt["warnings"], &checked["warnings"]] {
+        let warned = in_part(warnings);
+        assert_eq!(warned.len(), 1, "{warnings:#}");
+        for part in [
+            "\"No other fault was found\"",
+            "What was tried, and could it have shown the thing",
+            &format!(
+                "conclusion amend {answer} --add-caveat 'Tried: WHAT WAS TRIED. Not tried: WHAT WAS NOT'"
+            ),
+            "--claim-form absence",
+        ] {
+            assert!(warned[0].contains(part), "{part}\n{}", warned[0]);
+        }
+        assert!(warned[0].lines().count() <= 3, "{}", warned[0]);
+    }
+
+    // An amendment is warned of too, by the single command. A request for a
+    // review changes nothing the author wrote.
+    let amend = [
+        "--format",
+        "json",
+        "conclusion",
+        "amend",
+        answer,
+        "--add-caveat",
+        "Invoices were not tried",
+        "--reason",
+        "Names the limit",
+    ];
+    let amended: Value = serde_json::from_str(&case.ok(&amend, None)).unwrap();
+    assert_eq!(in_part(&amended["warnings"]).len(), 1, "{amended:#}");
+    let requested = case.batch(&format!("conclusion request-review {answer}\n"));
+    assert!(in_part(&requested["warnings"]).is_empty(), "{requested:#}");
+}
+
+#[test]
+fn the_suggested_caveat_settles_the_warning_and_no_other_does() {
+    for (caveat, settled) in [
+        ("Tried: jobs of two firms", true),
+        ("not tried: invoices", true),
+        ("Invoices are out of scope", false),
+        ("Tried:", false),
+        ("Tried: WHAT WAS TRIED. Not tried: WHAT WAS NOT", false),
+    ] {
+        let case = Case::new();
+        let receipt = case.batch(&format!(
+            "c1: conclusion add '{IN_PART}' --support @o1 --scope 'The test copy' --caveat 'One user' --would-change 'One comes back'\n"
+        ));
+        let answer = id(&receipt, "c1");
+        assert_eq!(in_part(&receipt["warnings"]).len(), 1, "{receipt:#}");
+        let amend = |flag: &str, text: &str| -> Value {
+            let args = [
+                "--format",
+                "json",
+                "conclusion",
+                "amend",
+                answer,
+                flag,
+                text,
+                "--reason",
+                "Edit",
+            ];
+            serde_json::from_str(&case.ok(&args, None)).unwrap()
+        };
+        let expected = usize::from(!settled);
+        // The amendment that adds it, and a later one about something else.
+        for amended in [
+            amend("--add-caveat", caveat),
+            amend("--significance", "Jobs are safe to open"),
+        ] {
+            let warned = in_part(&amended["warnings"]);
+            assert_eq!(warned.len(), expected, "{caveat}: {amended:#}");
+        }
+        let body = format!("{IN_PART} (`{answer}`). One user was tried.");
+        let (code, text) = case.check(answer, &body);
+        assert_eq!(code, 0, "{text}");
+        let checked: Value = serde_json::from_str(&text).unwrap();
+        let warned = in_part(&checked["warnings"]);
+        assert_eq!(warned.len(), expected, "{caveat}: {checked:#}");
+    }
+}
+
+#[test]
+fn a_part_that_shows_its_work_or_is_refused_already_gets_no_second_warning() {
+    let case = Case::new();
+    let basis = format!(
+        "a1: assessment add @q1 --relation supports --evidence @o1 --looked-for '{SIGNAL}' --control @o3 --not-covered '{LIMIT}' --reason 'Refused'\n"
+    );
+    let rest = "--scope 'The test copy' --caveat 'One user' --would-change 'One comes back'";
+    let receipt = case.batch(&format!(
+        "{basis}c1: conclusion add '{IN_PART}' --support @a1 {rest}\n\
+         c2: conclusion add '{IN_PART}' --claim-form absence --support @o1 {rest}\n\
+         c3: conclusion add '{CLAIM}. No other fault was found' --support @o1 {rest}\n"
+    ));
+    assert!(in_part(&receipt["warnings"]).is_empty(), "{receipt:#}");
+    // The second is marked, and is asked for the basis it lacks instead.
+    // The third leads with the claim, which the narrow match refuses, once.
+    let answer = id(&receipt, "c3");
+    assert_eq!(warnings(&receipt).matches(answer).count(), 2, "{receipt:#}");
+    let (code, text) = case.check(
+        answer,
+        &format!("{CLAIM} (`{answer}`). One user was tried."),
+    );
+    assert_ne!(code, 0, "{text}");
+    assert!(!text.contains("says in part"), "{text}");
+}
+
+#[test]
+fn a_bounded_measurement_in_a_later_part_is_left_alone() {
+    let case = Case::new();
+    let receipt = case.batch(
+        "c1: conclusion add 'Jobs are 8% faster, and no page rises by more than 0.04%' --support @o1 --scope 'The test copy' --caveat 'One user' --would-change 'One rises'\n",
+    );
+    assert!(in_part(&receipt["warnings"]).is_empty(), "{receipt:#}");
+}

@@ -48,6 +48,9 @@ finding settles a question directly, use question resolve Q_ID --answer TEXT
 
 A claim that nothing was found takes --claim-form absence and rests on an
 assessment made with --looked-for (assessment add --help). Record one per area.
+When only part of a claim says so ("no other cause was found"), the receipt
+quotes that part and asks what was tried. That warning never stops the write. A
+caveat that starts "Tried:" or "Not tried:" settles it.
 
 Several writes in one call: put one command per line in a file and run batch
 FILE. o1: at the start of a line labels its item, and @o1 names it in later
@@ -112,6 +115,9 @@ finding settles a question directly, use question resolve Q_ID --answer TEXT
 
 A claim that nothing was found takes --claim-form absence and rests on an
 assessment made with --looked-for (assessment add --help). Record one per area.
+When only part of a claim says so ("no other cause was found"), the receipt
+quotes that part and asks what was tried. That warning never stops the write. A
+caveat that starts "Tried:" or "Not tried:" settles it.
 
 Several writes in one call: put one command per line in a file and run batch
 FILE. o1: at the start of a line labels its item, and @o1 names it in later

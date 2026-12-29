@@ -26,6 +26,7 @@ mod discover;
 mod docs;
 mod doctor;
 mod dry_run;
+mod empty_search;
 mod evidence;
 mod explain;
 mod export;

@@ -1094,6 +1094,9 @@ fn write_part(
     warnings.extend(crate::nothing_found::receipt_warnings(
         &case_argv, &after, &receipt,
     ));
+    warnings.extend(crate::empty_search::receipt_warnings(
+        &case_argv, &after, &receipt,
+    ));
     receipt.warnings.extend(warnings);
     // bn-c6qc: a number of an observation's text that its quoted lines do not
     // hold, named by the batch line that wrote it.

@@ -36,3 +36,36 @@ Accepted with bn-qjv7, 2026-12-28. Builds on the absence gate of plan §6.4 and 
 - *A match anywhere in the statement or in the report's prose.* It would match later sentences of performance conclusions whose main claim is another one, where marking the whole conclusion would be wrong.
 
 **Limits.** An empty gesture can pass: a control that shows something else, or a "not covered" that says little. The gate checks that the records exist, are valid and are not the attempts. It does not check that the control ran the same test. A claim worded another way ("sign-in is secure") is not matched. A review reads those.
+
+## Addendum: a part that says so warns (bn-28gm, 2026-12-28)
+
+**Problem.** The match of item 5 finds none of the real claims in the Flint cases. They stand in a later sentence ("No small change found; left unchanged"), are bare ("No regression."), or name no search ("no remaining lever ... reaches 5%"). Two of the five first listed were later shown wrong or out of date.
+
+**Decision.** A second reading covers every clause of the statement and only warns. The refusing match is unchanged. [Code and word lists](../../crates/investigation-cli/src/empty_search.rs)
+
+- The receipt of an added or amended conclusion quotes the clause, asks what was tried and whether it could have shown the thing, and gives two commands: a caveat `Tried: ... Not tried: ...`, or a conclusion of its own with `--claim-form absence`. `report check` gives the same as a warning, once per cited conclusion.
+- A caveat that starts with "Tried:" or "Not tried:" and says something settles the warning, in the receipt, in `report check` and for later amendments. The suggested text with its capitals not filled in does not, nor does any other caveat. The tool does not judge what the caveat says: "Tried: a bit" settles it too.
+- There is no warning when the conclusion has a `claim_form`, when it rests on an assessment whose absence basis is complete, or when the match of item 5 already refuses it. A review, which changes only the status, does not repeat it.
+
+**Where the line is.**
+
+| In | Out |
+|---|---|
+| "No X was found", in any clause | The same as a cause, a condition or a behaviour: "because no row was found", "no row is found in the first shard" |
+| No thing one searches for qualifies: "no lever reaches 5%", "offers no cut" | No member of a list that was measured: "no workload rises by more than 0.04%", "none of the three variants paid" |
+| "No regression", "did not regress", "did not reproduce" | The same with its bound: "no regression past 0.04%" |
+| A test did not show an effect: "no measurable gain", "did not show a repeatable improvement" | A null result or a design property: "saves instructions but no cycles", "with no semantic change", "fuel is unchanged" |
+
+A search has no visible end, so the reader needs to know what was tried. A list measured in full, or a stated bound, already says it. Measured values alone do not: a p99 of 250 ms on both sides can be the top of the histogram. The last kind on the right often is a real claim that a comparison came up empty. The same words state a property of the design, and nothing in them tells the two apart, so it stays out.
+
+**Measured**, by reading each match.
+
+| Statements | Would warn | Real claims | False alarms |
+|---|---|---|---|
+| Flint, 187 in 182 conclusions; the lists were made from these | 18 | 17 | 1 |
+| Another project's casebook, 46 | 1 | 1 | 0 |
+| Trial runs, 2,009, less two copies of Flint claims | 19 | 18 | 1 |
+
+All five first listed claims are found. "X did not regress" with its measured values beside it counts as real here. Counted as an ordinary fact instead, the real claims are 14 of 18 in Flint and 9 of 19 in the trial runs, where nine come from one scenario that many agents answered. Three rules changed after a first look at the last two sets (a bound also exempts "shows no X", a phrase of scope may stand before "no" without a comma, the searcher must be the subject), so those sets are not wholly unseen.
+
+**Limits.** Of the 115 unmatched Flint statements with "no", "none", "not", "nothing" or "without", five hold a claim that is missed for its wording ("so no single change closes it", "no variant meets the bar", "without a material instruction change elsewhere", "the best edit found saves 2%", "did not improve both target workloads consistently"), and seven more hold a null result that is out by the rule above. The words are English lists. A caveat that answers the question in other words does not settle the warning, so a later amendment is warned of again. One that starts the right way settles it whatever it says, and for the whole statement, also for a claim of this kind added to it later. A review reads those.

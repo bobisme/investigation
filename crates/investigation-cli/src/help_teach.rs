@@ -122,6 +122,9 @@ finding settles a question directly, use question resolve Q_ID --answer TEXT
 
 A claim that nothing was found takes --claim-form absence and rests on an
 assessment made with --looked-for (assessment add --help). Record one per area.
+When only part of a claim says so (\"no other cause was found\"), the receipt
+quotes that part and asks what was tried. That warning never stops the write. A
+caveat that starts \"Tried:\" or \"Not tried:\" settles it.
 
 ",
     writes_tail!()

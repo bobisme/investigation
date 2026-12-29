@@ -59,7 +59,7 @@ use investigation_view::account::{self, ConclusionAccount, Explanation};
 use serde_json::{Value, json};
 
 use crate::{
-    Global, Output,
+    Global, Output, empty_search,
     export::AudienceArg,
     nothing_found,
     selection::{select_case, workspace_argv},
@@ -124,8 +124,11 @@ status, and limits go under Limits; there too, a source called
 \"unverified\", \"untraced\", \"secondhand\" or \"relayed\" while the answer
 rests on another source with the same recorded origin: a limit both share is
 one caveat; an item under Limits that discounts one such source and
-names only it; and a live hypothesis under another question of the case
-that the report does not name, which the answer does not address.
+names only it; a live hypothesis under another question of the case
+that the report does not name, which the answer does not address; and a cited
+conclusion that says in a part of its statement that a search or test came up
+empty (\"no other cause was found\", \"no regression\"), when the case does not
+show what that rests on.
 
 A Draft of an unfinished case is refused while next gives a finishing step
 you can take now: one problem per step, with the commands that take it.
@@ -2689,6 +2692,19 @@ the block as it is, and delete the block."
             &|id| of_case(&id.to_string()).is_some_and(|r| visible(r, Field::Content)),
             &mut problems,
         );
+        // The same in a later part of the statement only warns (bn-28gm).
+        if visible(record, Field::Content)
+            && let Some(message) = empty_search::warning(&prefix, state, record)
+        {
+            warnings.push(Warning {
+                line: report
+                    .cites
+                    .iter()
+                    .find(|cite| cite.id == *answer)
+                    .map(|cite| cite.line),
+                message,
+            });
+        }
         let caveats = strings(&record.body["caveats"]);
         let found: Vec<usize> = caveats
             .iter()
